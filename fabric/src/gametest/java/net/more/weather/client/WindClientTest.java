@@ -2,6 +2,7 @@ package net.more.weather.client;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
@@ -15,6 +16,7 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.particle.ParticleGroup;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -42,6 +44,7 @@ public class WindClientTest implements FabricClientGameTest {
 			context.takeScreenshot("clear");
 
 			streaks(context, server);
+			oneSnowflake(context, server);
 
 			server.runCommand("weather rain");
 			context.waitTicks(130);
@@ -88,6 +91,7 @@ public class WindClientTest implements FabricClientGameTest {
 			server.runCommand("weather rain");
 			context.waitTicks(130);
 			context.takeScreenshot("snow-calm");
+			snowLanding(context, server);
 
 			biome(server, "minecraft:desert");
 			server.runCommand("execute at @p positioned ~ -61 ~ run fill ~-24 ~ ~-24 ~24 ~ ~24 minecraft:sand");
@@ -95,7 +99,26 @@ public class WindClientTest implements FabricClientGameTest {
 			context.waitTicks(150);
 			context.takeScreenshot("desert-storm");
 			check(count(context, DustParticle.class) > 0, "a dry storm on sand should raise dust");
+			context.runOnClient(minecraft -> {
+				WindSprites[] looks = {WindSprites.DUST_BILLOW, WindSprites.DUST_WHIRL, WindSprites.DUST_BILLOW_WIDE};
+				for (int i = 0; i < looks.length; i++) {
+					DustKind kind = i == 1 ? DustKind.WHIRL : DustKind.BILLOW;
+					DustParticle dust = new DustParticle(kind, minecraft.level, (i - 1) * 3.5, -58.8, 5, looks[i].get(), 40, 0, 1.2);
+					dust.scaleTo(1.2F);
+					dust.setColor(0.93F, 0.9F, 0.8F);
+					minecraft.particleEngine.add(dust);
+				}
+			});
+			context.waitTicks(16);
+			context.takeScreenshot("dust-big");
+			EnumSet<DustKind> seen = EnumSet.noneOf(DustKind.class);
+			for (int i = 0; i < 60 && seen.size() < DustKind.values().length; i++) {
+				context.waitTicks(10);
+				particles(context, DustParticle.class).forEach(dust -> seen.add(dust.kind()));
+			}
+			check(seen.size() == DustKind.values().length, "a dry storm should bring every kind of dust, but only had " + seen);
 			dustAgainstWalls(context, server);
+			dustDownSteps(context, server);
 
 			server.runCommand("weather rain");
 			context.waitTicks(150);
@@ -107,7 +130,8 @@ public class WindClientTest implements FabricClientGameTest {
 			context.waitTicks(130);
 
 			context.runOnClient(minecraft -> minecraft.options.particles().set(ParticleStatus.MINIMAL));
-			context.waitTicks(80);
+			// Long enough for the dust that is already there to lie down and fade.
+			context.waitTicks(220);
 			check(count(context, WindParticle.class) == 0, "minimal particles should turn the wind particles off");
 			context.runOnClient(minecraft -> minecraft.options.particles().set(ParticleStatus.ALL));
 
@@ -150,6 +174,17 @@ public class WindClientTest implements FabricClientGameTest {
 			context.waitTicks(15);
 			context.takeScreenshot("streaks-" + turn);
 		}
+		look(server, along + 90, 0);
+		context.waitTicks(30);
+		context.runOnClient(minecraft -> {
+			Vec3 eye = minecraft.gameRenderer.mainCamera().position();
+			Vec3 view = Vec3.directionFromRotation(0, along + 90);
+			for (int kind = 3; kind < 7; kind++) {
+				WindEffects.addStreak(minecraft.level, kind, eye.x + view.x * 6, eye.y - 2.4 + (kind - 3) * 1.4, eye.z + view.z * 6, wind);
+			}
+		});
+		context.waitTicks(12);
+		context.takeScreenshot("streaks-strong-wind");
 	}
 
 	/** Rain on stone, on water, on a slab and against a wall. */
@@ -212,6 +247,92 @@ public class WindClientTest implements FabricClientGameTest {
 		MoreThanEverWeather.LOGGER.info("Largest dust cloud: {}, went over the high wall: {}", most, over);
 		check(most > 2, "dust should gather in the corner, but the largest cloud was " + most);
 		server.runCommand("fill -7 -60 5 7 -53 12 minecraft:air");
+	}
+
+	/** One flake from close by, from when it appears until it has melted. */
+	private static void oneSnowflake(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("fill -3 -61 0 3 -61 5 minecraft:black_concrete");
+		server.runCommand("tp @p 0.5 -60 0.5 0 45");
+		context.waitTicks(20);
+		context.runOnClient(minecraft -> minecraft.particleEngine.add(new SnowflakeParticle(minecraft.level, new Vec3(0.5, -60, 2.1), Direction.UP,
+				new Vec3(0.2, -1, 0), 1, false, WindSprites.SNOW_FLAKE.get().get(1))));
+		for (int tick = 0; tick <= 144; tick += 2) {
+			context.takeScreenshot("flake-" + tick);
+			context.waitTicks(2);
+		}
+		server.runCommand("fill -3 -61 0 3 -61 5 minecraft:grass_block");
+	}
+
+	/** Snow on the ground, on slabs, against a wall and on a roof with an open room under it. */
+	private static void snowLanding(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("weather thunder");
+		server.runCommand("fill -3 -60 4 -1 -60 6 minecraft:smooth_stone_slab");
+		server.runCommand("fill -5 -60 8 5 -57 8 minecraft:bricks");
+		server.runCommand("fill 2 -57 4 5 -57 7 minecraft:spruce_planks");
+		server.runCommand("fill 5 -60 4 5 -58 7 minecraft:spruce_planks");
+		server.runCommand("fill 2 -61 4 4 -61 7 minecraft:black_concrete");
+		server.runCommand("tp @p 0.5 -59.5 0 0 20");
+		context.waitTicks(150);
+		context.takeScreenshot("snow-landing");
+
+		server.runCommand("fill -12 -60 -12 -6 -60 12 minecraft:snow");
+		context.waitTicks(40);
+		check(count(context, DustParticle.class) > 0, "a storm should blow powder off snow");
+
+		int lying = 0;
+		int againstWall = 0;
+		for (int i = 0; i < 10; i++) {
+			context.waitTicks(5);
+			for (SnowflakeParticle flake : particles(context, SnowflakeParticle.class)) {
+				Vec3 at = center(flake);
+				// The wind can blow snow in at the open side, but no further than 0.8 blocks for each of the 3 blocks below the roof.
+				check(!new AABB(2.2, -60, 6.6, 4.9, -57.1, 7.9).contains(at), "snow went through the roof to " + at);
+				boolean inside = context.computeOnClient(minecraft -> new Solids(minecraft.level).at(at.x, at.y, at.z));
+				check(!inside, "snow went into a block at " + at);
+				if (flake.hasLanded()) {
+					lying += at.y < -59 ? 1 : 0;
+					againstWall += Math.abs(at.z - 8) < 0.1 && at.y > -59.9 && at.y < -56.1 ? 1 : 0;
+				}
+			}
+		}
+		MoreThanEverWeather.LOGGER.info("Snowflakes seen lying: {}, against the wall: {}", lying, againstWall);
+		check(lying > 100, "snow should stay on the ground for a while");
+		check(againstWall > 0, "snow should stick to the side of the wall that faces the wind");
+		server.runCommand("fill -5 -60 4 5 -57 8 minecraft:air");
+		server.runCommand("fill -12 -60 -12 -6 -60 12 minecraft:air");
+		server.runCommand("fill 2 -61 4 4 -61 7 minecraft:grass_block");
+		look(server, 0, 0);
+	}
+
+	/** Sand that goes down in steps, away from where the wind comes from. */
+	private static void dustDownSteps(ClientGameTestContext context, TestServerContext server) {
+		for (int step = 0; step < 4; step++) {
+			server.runCommand("fill -10 " + (-60 + step) + " -14 10 " + (-60 + step) + " " + (6 - 3 * step) + " minecraft:sand");
+		}
+		server.runCommand("tp @p 15.5 -56.5 3 90 15");
+		int lying = 0;
+		double nearSteps = 0;
+		int flying = 0;
+		for (int i = 0; i < 30; i++) {
+			context.waitTicks(5);
+			for (DustParticle dust : particles(context, DustParticle.class)) {
+				Vec3 at = center(dust);
+				if (Math.abs(at.x) < 9 && at.z > -2 && at.z < 6) {
+					double ground = -56 - Math.max(0, Math.floor((at.z + 5) / 3));
+					lying += dust.isLying() ? 1 : 0;
+					flying++;
+					nearSteps += at.y - ground < 2 ? 1 : 0;
+				}
+			}
+			if (i == 20) {
+				context.takeScreenshot("dust-down-steps");
+			}
+		}
+		MoreThanEverWeather.LOGGER.info("Dust on the steps: {}, close to them: {}, lying: {}", flying, nearSteps, lying);
+		check(nearSteps > 0.8 * flying, "dust should follow the steps down");
+		check(lying > 0, "dust should come to lie on the ground");
+		server.runCommand("fill -10 -60 -14 10 -57 6 minecraft:air");
+		look(server, 0, 0);
 	}
 
 	private static Vec3 center(Particle particle) {

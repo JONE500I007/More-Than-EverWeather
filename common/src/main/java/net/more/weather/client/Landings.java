@@ -21,18 +21,21 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
+import net.more.weather.wind.WindField;
 import net.more.weather.wind.WindField.Wind;
 
 /**
- * Splashes where rain really lands. Random drops are followed along the slant of the rain to the first thing in their way, so
- * they also hit the side of walls that face the wind, and stay dry behind them.
+ * Splashes and snowflakes where rain and snow really land. Random drops are followed along their slant to the first thing in
+ * their way, so they also hit the side of walls that face the wind, and it stays dry behind them.
  */
-final class RainImpacts {
+final class Landings {
 	private static final int DROPS = 36;
 	private static final double RADIUS = 14;
 	private static final double HEIGHT = 12;
+	/** Snowflakes stay for so much longer than splashes that far fewer are needed. */
+	private static final float SNOWFLAKE_CHANCE = 0.3F;
 
-	private RainImpacts() {
+	private Landings() {
 	}
 
 	static void tick(ClientLevel level, Vec3 camera, Wind wind, double amount) {
@@ -62,7 +65,13 @@ final class RainImpacts {
 
 	/** Follows a drop that would land at a position if nothing stood in its way. */
 	private static void followDrop(ClientLevel level, double x, double ground, double z, Wind wind, List<LivingEntity> bodies, RandomSource random) {
-		double slope = ClientWind.rainSlope(level, x, z);
+		Biome.Precipitation kind = level.getPrecipitationAt(BlockPos.containing(x, ground, z));
+		boolean snow = kind == Biome.Precipitation.SNOW;
+		if (kind == Biome.Precipitation.NONE || snow && random.nextFloat() >= SNOWFLAKE_CHANCE) {
+			return;
+		}
+
+		double slope = ClientWind.slope(snow, wind.strength(), WindField.gust(level.getGameTime(), x, z));
 		Vec3 fall = new Vec3(wind.x() * slope, -1, wind.z() * slope);
 		Vec3 start = new Vec3(x, ground, z).subtract(fall.scale(HEIGHT));
 		BlockPos startPos = BlockPos.containing(start);
@@ -72,7 +81,7 @@ final class RainImpacts {
 		}
 
 		BlockHitResult block = level.clip(new ClipContext(start, start.add(fall.scale(HEIGHT + 8)), ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, CollisionContext.empty()));
-		if (block.getType() == HitResult.Type.MISS || level.getPrecipitationAt(block.getBlockPos()) != Biome.Precipitation.RAIN) {
+		if (block.getType() == HitResult.Type.MISS || level.getPrecipitationAt(block.getBlockPos()) != kind) {
 			return;
 		}
 
@@ -94,14 +103,27 @@ final class RainImpacts {
 		if (onFluid && !fluid.is(FluidTags.WATER)) {
 			return;
 		}
+		if (snow) {
+			List<TextureAtlasSprite> flakes = WindSprites.SNOW_FLAKE.get();
+			if (!onBody && !flakes.isEmpty()) {
+				Minecraft.getInstance().particleEngine.add(new SnowflakeParticle(level, hit, face, fall, 0.8 + random.nextDouble() * 1.2, onFluid,
+						flakes.get(random.nextInt(flakes.size()))));
+			}
+			return;
+		}
 		// A splash would be left hanging in the air when a body moves on, so only droplets come off those.
 		if (!onBody) {
-			List<TextureAtlasSprite> frames = (onFluid ? WindSprites.RAIN_RIPPLE : WindSprites.RAIN_SPLASH).get();
+			List<TextureAtlasSprite> frames = (onFluid ? WindSprites.RAIN_RIPPLE : splash(level, random)).get();
 			if (!frames.isEmpty()) {
 				Minecraft.getInstance().particleEngine.add(new SplashParticle(level, hit, face, onFluid, frames));
 			}
 		}
 		throwDroplets(level, hit, face, fall, onFluid ? 1 : 1 + random.nextInt(3), random);
+	}
+
+	private static WindSprites splash(ClientLevel level, RandomSource random) {
+		float size = random.nextFloat();
+		return size < 0.45F ? WindSprites.RAIN_SPLASH_SMALL : size < 0.92F - 0.2F * level.getThunderLevel(1) ? WindSprites.RAIN_SPLASH : WindSprites.RAIN_SPLASH_BIG;
 	}
 
 	private static void throwDroplets(ClientLevel level, Vec3 hit, Direction face, Vec3 fall, int count, RandomSource random) {

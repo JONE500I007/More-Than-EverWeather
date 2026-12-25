@@ -16,6 +16,8 @@ public final class WindField {
 	/** How far gusts travel, in blocks per tick, at a calm-weather strength of 1. */
 	private static final double GUST_SPEED = 1.3;
 	private static final double GUST_SIZE = 28;
+	private static final double EDDY_SIZE = 6;
+	private static final double EDDY_STRENGTH = 0.8;
 
 	private WindField() {
 	}
@@ -92,6 +94,21 @@ public final class WindField {
 			double u = (x - this.travelledX) / GUST_SIZE;
 			double v = (z - this.travelledZ) / GUST_SIZE;
 			return 0.5 + 0.7 * noise(u, v) + 0.3 * noise(u * 2.7 + 31.4, v * 2.7 + 15.9);
+		}
+
+		/**
+		 * The wind at a position with the gust there, bent by eddies.
+		 *
+		 * <p>The eddies are the curl of a noise field. Like real air, and unlike plain noise, that never piles up in one place
+		 * or runs out in another. This gives the look of a fluid without solving the equations of one.
+		 */
+		public Wind local(Wind wind, double x, double z) {
+			double u = (x - this.travelledX) / EDDY_SIZE;
+			double v = (z - this.travelledZ) / EDDY_SIZE;
+			double localX = wind.x() + EDDY_STRENGTH * (noise(u, v + 0.5) - noise(u, v - 0.5));
+			double localZ = wind.z() - EDDY_STRENGTH * (noise(u + 0.5, v) - noise(u - 0.5, v));
+			double speed = Math.max(0.1, Math.sqrt(localX * localX + localZ * localZ));
+			return new Wind(localX / speed, localZ / speed, wind.strength() * Math.min(1.4, speed) * this.at(x, z));
 		}
 	}
 }

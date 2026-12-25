@@ -66,6 +66,24 @@ class WindFieldTest {
 	}
 
 	@Test
+	void eddiesBendTheWindButDoNotPileUpAir() {
+		for (int t = 0; t < 200; t++) {
+			Wind wind = WindField.at(t * 1000, 0, 0);
+			WindField.Gusts gusts = WindField.gusts(t * 1000);
+			Wind here = gusts.local(wind, t * 3.7, t * 1.3);
+			assertEquals(1, Math.hypot(here.x(), here.z()), 0.9);
+			assertTrue(here.strength() >= 0 && here.strength() < 2);
+			// On the whole it still blows the way the wind does.
+			double along = 0;
+			for (int i = 0; i < 400; i++) {
+				Wind local = gusts.local(wind, i % 20 * 5, i / 20 * 5);
+				along += local.x() * wind.x() + local.z() * wind.z();
+			}
+			assertTrue(along / 400 > 0.85, "along " + along / 400);
+		}
+	}
+
+	@Test
 	void worseWeatherMeansStrongerWind() {
 		for (int t = 0; t < 100_000; t += 501) {
 			double clear = WindField.at(t, 0, 0).strength();

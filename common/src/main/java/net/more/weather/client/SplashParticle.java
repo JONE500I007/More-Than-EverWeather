@@ -22,7 +22,7 @@ final class SplashParticle extends WindParticle {
 	private final int light;
 
 	SplashParticle(ClientLevel level, Vec3 hit, Direction face, boolean flat, List<TextureAtlasSprite> frames) {
-		super(level, hit.x, hit.y, hit.z, frames, flat ? 10 : 7);
+		super(level, hit.x, hit.y, hit.z, frames, flat ? 10 : frames.size() * 3 / 2);
 		this.away = new Vector3f(face.getStepX(), face.getStepY(), face.getStepZ());
 		this.flat = flat;
 		this.quadSize = flat ? 0.3F + this.random.nextFloat() * 0.15F : 0.35F + this.random.nextFloat() * 0.15F;

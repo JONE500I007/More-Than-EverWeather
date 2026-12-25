@@ -16,15 +16,15 @@ import org.joml.Vector3f;
 
 import net.more.weather.wind.WindField.Wind;
 
-/** A line of wind, three times as long as it is high, on an upright plane that points the way the wind blows. */
+/** A line of wind or of dust, longer than it is high, on an upright plane that points the way the wind blows. */
 final class WindStreakParticle extends WindParticle {
-	private static final int SQUARES = 3;
-
 	private final Vector3f direction;
+	private final int squares;
 
 	WindStreakParticle(ClientLevel level, double x, double y, double z, Wind wind, List<TextureAtlasSprite> frames, int lifetime) {
 		super(level, x, y, z, frames, lifetime);
 		this.direction = new Vector3f((float) wind.x(), 0, (float) wind.z());
+		this.squares = Math.max(1, this.sprite.contents().width() / this.sprite.contents().height());
 		// One texture pixel is as big as a pixel on a block.
 		this.quadSize = 0.5F;
 		this.alpha = 0.8F;
@@ -60,11 +60,11 @@ final class WindStreakParticle extends WindParticle {
 		int light = this.getLightCoords(partialTick);
 		float u0 = this.sprite.getU0();
 		float width = this.sprite.getU1() - u0;
-		// Particles can only be drawn as squares, so the picture is drawn as three next to each other.
-		for (int i = 0; i < SQUARES; i++) {
-			float offset = (i - (SQUARES - 1) / 2F) * 2 * this.quadSize;
-			float left = u0 + width * (mirrored ? SQUARES - i : i) / SQUARES;
-			float end = u0 + width * (mirrored ? SQUARES - i - 1 : i + 1) / SQUARES;
+		// Particles can only be drawn as squares, so a long picture is drawn as several next to each other.
+		for (int i = 0; i < this.squares; i++) {
+			float offset = (i - (this.squares - 1) / 2F) * 2 * this.quadSize;
+			float left = u0 + width * (mirrored ? this.squares - i : i) / this.squares;
+			float end = u0 + width * (mirrored ? this.squares - i - 1 : i + 1) / this.squares;
 			state.add(this.getLayer(),
 					center.x + right.x * offset, center.y + right.y * offset, center.z + right.z * offset,
 					rotation.x, rotation.y, rotation.z, rotation.w, this.quadSize,

@@ -2,7 +2,7 @@ package net.more.weather.wind;
 
 /**
  * A speck of dust that the wind carries around blocks instead of through them: over what is low, round the side of what is
- * high, and to a standstill where it can do neither.
+ * high, and to a standstill where it can do neither. It keeps its height above the ground, so it also flows down into low places.
  */
 public final class DustFlow {
 	private static final double[] LOOK_AHEAD = {0.3, 0.6, 0.9};
@@ -11,7 +11,10 @@ public final class DustFlow {
 	/** Kept between the speck and the block it moves towards. */
 	private static final double MARGIN = 0.2;
 	private static final double STEP = 0.1;
-	private static final double SINKING = -0.03;
+	private static final double CLEARANCE = 0.3;
+	/** How far down to look for the ground. */
+	private static final double LOOK_DOWN = 4;
+	private static final double[] LOOK_BEHIND = {0.5, 1, 1.5, 2, 2.5, 3};
 
 	private double x;
 	private double y;
@@ -23,6 +26,7 @@ public final class DustFlow {
 	private int side;
 	private final int preferredSide;
 	private boolean stalled;
+	private boolean sheltered;
 
 	public DustFlow(double x, double y, double z, int preferredSide) {
 		this.x = x;
@@ -31,21 +35,37 @@ public final class DustFlow {
 		this.preferredSide = preferredSide;
 	}
 
+	/** How much slower the wind is this close to the ground, which holds it back. */
+	public static double nearGround(double height) {
+		return 0.65 + 0.35 * Math.min(1, height / 1.5);
+	}
+
 	/**
 	 * Moves on by one tick.
 	 *
 	 * @param windX the unit direction the wind blows towards
 	 * @param speed blocks per tick in the open
+	 * @param hover how high above the ground it floats
 	 * @param lift the highest obstacle, in blocks, that the wind can carry this over
 	 */
-	public void tick(double windX, double windZ, double speed, double lift, Solid solid) {
+	public void tick(double windX, double windZ, double speed, double hover, double lift, Solid solid) {
+		this.sheltered = this.isBehindWall(windX, windZ, solid);
+		if (this.sheltered) {
+			speed *= 0.25;
+			hover = 0;
+		}
 		double goalX = windX * speed;
-		double goalY = SINKING;
+		// Falls about as fast as it is blown along, so that it can follow a steep slope down.
+		double goalY = Math.clamp((hover - this.heightAboveGround(solid)) * 0.2, -Math.max(0.2, speed * 1.1), 0.05);
 		double goalZ = windZ * speed;
 		this.stalled = false;
 
 		if (!this.blockedAhead(this.x, this.y, this.z, windX, windZ, solid)) {
 			this.side = 0;
+			if (this.blockedAhead(this.x, this.y - CLEARANCE, this.z, windX, windZ, solid)) {
+				// Only just above an edge. Sinking now would put it back in front of the block, over and over again.
+				goalY = Math.max(goalY, 0);
+			}
 		} else if (this.canRise(windX, windZ, lift, solid)) {
 			this.side = 0;
 			goalX *= 0.25;
@@ -64,6 +84,27 @@ public final class DustFlow {
 		this.speedY += (goalY - this.speedY) * 0.35;
 		this.speedZ += (goalZ - this.speedZ) * 0.35;
 		this.move(solid);
+	}
+
+	/** Out of the wind, close behind a sheer wall. Steps of one block do not count, or dust would not blow down a slope. */
+	private boolean isBehindWall(double windX, double windZ, Solid solid) {
+		for (double distance : LOOK_BEHIND) {
+			double behindX = this.x - windX * distance;
+			double behindZ = this.z - windZ * distance;
+			if (solid.at(behindX, this.y, behindZ)) {
+				return solid.at(behindX, this.y + 1, behindZ);
+			}
+		}
+		return false;
+	}
+
+	private double heightAboveGround(Solid solid) {
+		for (double depth = 0.1; depth < LOOK_DOWN; depth += 0.2) {
+			if (solid.at(this.x, this.y - depth, this.z)) {
+				return depth - 0.1;
+			}
+		}
+		return LOOK_DOWN;
 	}
 
 	private boolean blockedAhead(double fromX, double fromY, double fromZ, double windX, double windZ, Solid solid) {
@@ -159,6 +200,15 @@ public final class DustFlow {
 	/** Whether it is held against something too high to rise over and too wide to go round. */
 	public boolean isStalled() {
 		return this.stalled;
+	}
+
+	/** Whether it is in the calm air behind a wall, where dust comes down. */
+	public boolean isSheltered() {
+		return this.sheltered;
+	}
+
+	public boolean isOnGround(Solid solid) {
+		return solid.at(this.x, this.y - 0.15, this.z);
 	}
 
 	/** Tells whether a point is inside a block. */

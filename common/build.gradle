@@ -32,4 +32,7 @@ artifacts {
 
 test {
 	useJUnitPlatform()
+	// The particle simulation prints a table of what it saw.
+	testLogging.showStandardStreams = true
+	systemProperty 'worlds', findProperty('worlds') ?: 100
 }
