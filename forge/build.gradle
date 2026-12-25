@@ -1,0 +1,45 @@
+plugins {
+	id 'multiloader-loader'
+	id 'net.minecraftforge.gradle'
+}
+
+sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+minecraft {
+	runs {
+		configureEach {
+			workingDir = layout.projectDirectory.dir('runs/' + name)
+			systemProperty 'eventbus.api.strictRuntimeChecks', 'true'
+			systemProperty 'forge.enabledGameTestNamespaces', mod_id
+			args "--mixin.config=${mod_id}.mixins.json"
+		}
+
+		register('client')
+
+		register('server') {
+			args '--nogui'
+		}
+
+		register('gameTestServer')
+
+		register('data') {
+			args '--mod', forge_mod_id, '--all', '--output', layout.projectDirectory.dir('src/generated/resources'), '--existing', rootProject.file('common/src/main/resources')
+		}
+	}
+}
+
+repositories {
+	minecraft.mavenizer(it)
+	maven fg.forgeMaven
+	maven fg.minecraftLibsMaven
+}
+
+dependencies {
+	implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
+	annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.6'
+}
+
+tasks.named('jar', Jar) {
+	// Forge finds mixin configs through the jar manifest, not through mods.toml.
+	manifest.attributes('MixinConfigs': "${mod_id}.mixins.json")
+}

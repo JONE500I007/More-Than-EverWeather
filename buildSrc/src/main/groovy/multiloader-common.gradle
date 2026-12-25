@@ -1,0 +1,73 @@
+// Applied to every subproject.
+plugins {
+	id 'java-library'
+	id 'maven-publish'
+}
+
+base {
+	archivesName = "${mod_id}-${project.name}-${minecraft_version}"
+}
+
+java {
+	toolchain.languageVersion = JavaLanguageVersion.of(java_version as int)
+	withSourcesJar()
+}
+
+repositories {
+	mavenCentral()
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = 'Sponge'
+				url = 'https://repo.spongepowered.org/repository/maven-public'
+			}
+		}
+		filter { includeGroupAndSubgroups('org.spongepowered') }
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+	options.release = java_version as int
+}
+
+def licenseSuffix = mod_id
+['jar', 'sourcesJar'].each { name ->
+	tasks.named(name, Jar) {
+		from(rootProject.file('LICENSE')) {
+			rename { "${it}_${licenseSuffix}" }
+		}
+	}
+}
+
+tasks.named('processResources', ProcessResources) {
+	// Usable as ${name} inside the files matched below.
+	def props = [
+		version                   : project.version.toString(),
+		mod_id                    : mod_id,
+		forge_mod_id              : forge_mod_id,
+		mod_name                  : mod_name,
+		mod_author                : mod_author,
+		mod_description           : mod_description,
+		mod_license               : mod_license,
+		minecraft_version         : minecraft_version,
+		minecraft_version_range   : minecraft_version_range,
+		java_version              : java_version,
+		fabric_loader_version     : fabric_loader_version,
+		forge_loader_version_range: forge_loader_version_range,
+		neoforge_version          : neoforge_version
+	]
+	inputs.properties(props)
+	filesMatching(['fabric.mod.json', 'pack.mcmeta', 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) {
+		expand(props)
+	}
+}
+
+publishing {
+	publications {
+		register('mavenJava', MavenPublication) {
+			artifactId = base.archivesName.get()
+			from components.java
+		}
+	}
+}

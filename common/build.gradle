@@ -1,0 +1,29 @@
+plugins {
+	id 'multiloader-common'
+	id 'net.neoforged.moddev'
+}
+
+// Plain Minecraft without any loader, so common code cannot use loader classes by accident.
+neoForge {
+	neoFormVersion = neoform_version
+}
+
+dependencies {
+	compileOnly 'org.spongepowered:mixin:0.8.7'
+}
+
+configurations {
+	commonJava {
+		canBeResolved = false
+		canBeConsumed = true
+	}
+	commonResources {
+		canBeResolved = false
+		canBeConsumed = true
+	}
+}
+
+artifacts {
+	commonJava file('src/main/java')
+	commonResources file('src/main/resources')
+}

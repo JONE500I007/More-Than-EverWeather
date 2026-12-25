@@ -1,0 +1,37 @@
+plugins {
+	id 'multiloader-loader'
+	id 'net.neoforged.moddev'
+}
+
+sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+neoForge {
+	version = neoforge_version
+
+	runs {
+		configureEach {
+			gameDirectory = project.file("runs/${name}")
+			systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+		}
+		client {
+			client()
+		}
+		server {
+			server()
+			programArgument '--nogui'
+		}
+		gameTestServer {
+			type = 'gameTestServer'
+		}
+		data {
+			clientData()
+			programArguments.addAll '--mod', forge_mod_id, '--all', '--output', file('src/generated/resources/').absolutePath, '--existing', rootProject.file('common/src/main/resources/').absolutePath
+		}
+	}
+
+	mods {
+		"${forge_mod_id}" {
+			sourceSet sourceSets.main
+		}
+	}
+}

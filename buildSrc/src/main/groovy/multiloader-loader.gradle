@@ -1,0 +1,33 @@
+// Applied to fabric, forge and neoforge: compiles and bundles the sources and resources of :common.
+plugins {
+	id 'multiloader-common'
+}
+
+configurations {
+	commonJava {
+		canBeResolved = true
+		canBeConsumed = false
+	}
+	commonResources {
+		canBeResolved = true
+		canBeConsumed = false
+	}
+}
+
+dependencies {
+	commonJava project(path: ':common', configuration: 'commonJava')
+	commonResources project(path: ':common', configuration: 'commonResources')
+}
+
+tasks.named('compileJava', JavaCompile) {
+	source(configurations.commonJava)
+}
+
+tasks.named('processResources', ProcessResources) {
+	from(configurations.commonResources)
+}
+
+tasks.named('sourcesJar', Jar) {
+	from(configurations.commonJava)
+	from(configurations.commonResources)
+}
