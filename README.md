@@ -16,6 +16,8 @@ Assets, data and registry ids use the `more-than-everweather` namespace on every
 
 - Build everything: `./gradlew build` (jars are in `<loader>/build/libs/`)
 - Run the game: `./gradlew :fabric:runClient`, `:forge:runClient` or `:neoforge:runClient`
+- Test the wind formula: `./gradlew :common:test`
+- Test in a real world (opens the game, screenshots go to `fabric/build/run/clientGameTest/screenshots`): `./gradlew :fabric:runClientGameTest`
 
 ## License
 

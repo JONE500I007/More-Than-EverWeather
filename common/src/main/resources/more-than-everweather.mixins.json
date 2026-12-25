@@ -6,6 +6,10 @@
 	"mixins": [
 		"ExampleMixin"
 	],
+	"client": [
+		"client.ClientLevelMixin",
+		"client.WeatherEffectRendererMixin"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},

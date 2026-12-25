@@ -1,0 +1,97 @@
+package net.more.weather.wind;
+
+/**
+ * The wind, worked out from the game time alone. Every player on a server sees the same wind and nothing has to be sent.
+ *
+ * <p>The wind is the speed of a point moving along a fixed looping path. Gusts are noise carried along that same path, so they
+ * always travel with the wind and never jump when it turns, however old the world is.
+ */
+public final class WindField {
+	/** Strength of each circular motion that makes up the path. */
+	private static final double[] AMPLITUDE = {0.30, 0.15, 0.07};
+	/** Radians per tick. The periods are about 30, 11 and 4 minutes; the negative one turns the other way. */
+	private static final double[] FREQUENCY = {2 * Math.PI / 36000, -2 * Math.PI / 13100, 2 * Math.PI / 4700};
+	private static final double[] PHASE = {0.7, 2.1, 4.4};
+
+	/** How far gusts travel, in blocks per tick, at a calm-weather strength of 1. */
+	private static final double GUST_SPEED = 1.3;
+	private static final double GUST_SIZE = 28;
+
+	private WindField() {
+	}
+
+	/**
+	 * @param time game time in ticks, with the partial tick added
+	 * @param rain rain level, 0 to 1
+	 * @param thunder thunder level, 0 to 1
+	 */
+	public static Wind at(double time, double rain, double thunder) {
+		double x = 0;
+		double z = 0;
+		for (int i = 0; i < AMPLITUDE.length; i++) {
+			double angle = FREQUENCY[i] * time + PHASE[i];
+			x += AMPLITUDE[i] * Math.cos(angle);
+			z += AMPLITUDE[i] * Math.sin(angle);
+		}
+		// The amplitudes keep this between 0.08 and 0.52, so there is always a direction.
+		double calm = Math.sqrt(x * x + z * z);
+		double strength = calm * (1 + 0.2 * rain) + 0.15 * rain + 0.3 * thunder;
+		return new Wind(x / calm, z / calm, Math.min(1, strength));
+	}
+
+	/** How much a passing gust strengthens or weakens the wind at a position. See {@link Gusts#at}. */
+	public static double gust(double time, double x, double z) {
+		return gusts(time).at(x, z);
+	}
+
+	/** The gusts at one moment, for looking up many positions. */
+	public static Gusts gusts(double time) {
+		double pathX = 0;
+		double pathZ = 0;
+		for (int i = 0; i < AMPLITUDE.length; i++) {
+			double angle = FREQUENCY[i] * time + PHASE[i];
+			pathX += AMPLITUDE[i] / FREQUENCY[i] * Math.sin(angle);
+			pathZ -= AMPLITUDE[i] / FREQUENCY[i] * Math.cos(angle);
+		}
+		return new Gusts(pathX * GUST_SPEED, pathZ * GUST_SPEED);
+	}
+
+	/** Smooth value noise between 0 and 1. */
+	private static double noise(double x, double z) {
+		long x0 = (long) Math.floor(x);
+		long z0 = (long) Math.floor(z);
+		double u = fade(x - x0);
+		double v = fade(z - z0);
+		double near = lerp(u, corner(x0, z0), corner(x0 + 1, z0));
+		double far = lerp(u, corner(x0, z0 + 1), corner(x0 + 1, z0 + 1));
+		return lerp(v, near, far);
+	}
+
+	private static double corner(long x, long z) {
+		long hash = x * 0x9E3779B97F4A7C15L ^ z * 0xC2B2AE3D27D4EB4FL;
+		hash = (hash ^ hash >>> 32) * 0xD6E8FEB86659FD93L;
+		return (hash >>> 40) / (double) (1 << 24);
+	}
+
+	private static double fade(double t) {
+		return t * t * (3 - 2 * t);
+	}
+
+	private static double lerp(double t, double a, double b) {
+		return a + t * (b - a);
+	}
+
+	/** A unit direction the wind blows towards, and a strength from 0 (still) to 1 (storm). */
+	public record Wind(double x, double z, double strength) {
+	}
+
+	/** Gusts that have travelled this far along the wind's path. */
+	public record Gusts(double travelledX, double travelledZ) {
+		/** What to multiply the wind strength by: between 0.5 and 1.5. */
+		public double at(double x, double z) {
+			double u = (x - this.travelledX) / GUST_SIZE;
+			double v = (z - this.travelledZ) / GUST_SIZE;
+			return 0.5 + 0.7 * noise(u, v) + 0.3 * noise(u * 2.7 + 31.4, v * 2.7 + 15.9);
+		}
+	}
+}

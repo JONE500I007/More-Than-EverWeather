@@ -14,6 +14,14 @@ fabricApi {
 		client = true
 		modId = mod_id
 	}
+	// ./gradlew :fabric:runClientGameTest opens the game, tests it in a real world and takes screenshots.
+	configureTests {
+		createSourceSet = true
+		modId = "${mod_id}-test"
+		enableGameTests = false
+		enableClientGameTests = true
+		username = "Player0"
+	}
 }
 
 loom {
