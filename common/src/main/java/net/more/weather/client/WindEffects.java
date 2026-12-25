@@ -20,7 +20,7 @@ import net.minecraft.world.phys.Vec3;
 import net.more.weather.wind.WindField;
 import net.more.weather.wind.WindField.Wind;
 
-/** Makes the wind visible around the player: lines of wind now and then, and dust off dry ground when it blows hard. */
+/** Makes the wind visible around the player: lines of wind now and then, dust off dry ground when it blows hard, and splashes where rain lands. */
 public final class WindEffects {
 	private static final WindSprites[] STREAKS = {WindSprites.WIND_CURL, WindSprites.WIND_WAVE, WindSprites.WIND_DOUBLE};
 	private static final int NEAREST = 5;
@@ -47,6 +47,7 @@ public final class WindEffects {
 		RandomSource random = level.getRandom();
 		double amount = status == ParticleStatus.DECREASED ? 0.5 : 1;
 		Wind wind = ClientWind.at(level, 1);
+		RainImpacts.tick(level, camera, wind, amount);
 
 		// About one line every ten seconds in a light breeze, and three a second in a thunderstorm.
 		if (random.nextDouble() < amount * 0.15 * wind.strength() * wind.strength()) {
@@ -104,11 +105,9 @@ public final class WindEffects {
 		}
 
 		double size = puff ? 0.75 : 0.25;
-		WindParticle dust = new WindParticle(level, above.getX() + random.nextDouble(), above.getY() + size * 0.8 + random.nextDouble() * random.nextDouble() * (puff ? 1.5 : 4),
-				above.getZ() + random.nextDouble(), frames, puff ? 16 + random.nextInt(8) : 30 + random.nextInt(30));
+		DustParticle dust = new DustParticle(level, above.getX() + random.nextDouble(), above.getY() + size * 0.8 + random.nextDouble() * random.nextDouble() * (puff ? 1.5 : 4),
+				above.getZ() + random.nextDouble(), frames, puff ? 16 + random.nextInt(8) : 30 + random.nextInt(30), 0.4 * (0.8 + random.nextDouble() * 0.4));
 		dust.scaleTo((float) size);
-		double speed = 0.4 * strength * (0.8 + random.nextDouble() * 0.4);
-		dust.setParticleSpeed(wind.x() * speed, random.nextDouble() * 0.02, wind.z() * speed);
 		int color = state.getMapColor(level, ground).col;
 		// Lighter than the ground, or it could not be seen against it.
 		dust.setColor(lighten(ARGB.red(color)), lighten(ARGB.green(color)), lighten(ARGB.blue(color)));

@@ -21,7 +21,7 @@ import net.more.weather.MoreThanEverWeather;
  * from joining servers that do not have the mod.
  */
 enum WindSprites {
-	WIND_CURL, WIND_WAVE, WIND_DOUBLE, DUST_PUFF, DUST_MOTE;
+	WIND_CURL, WIND_WAVE, WIND_DOUBLE, DUST_PUFF, DUST_MOTE, DUST_CLOUD, RAIN_SPLASH, RAIN_RIPPLE, RAIN_DROP;
 
 	private TextureAtlasSprite loadedWith;
 	private List<TextureAtlasSprite> sprites = List.of();

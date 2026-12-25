@@ -13,6 +13,7 @@ import net.more.weather.wind.WindField.Wind;
 public final class ClientWind {
 	/** Sideways blocks per block of fall. Kept below 1 so rain does not reach far under roofs. */
 	private static final float MAX_RAIN_SLOPE = 0.55F;
+	private static final float RAIN_SLOPE = 0.5F;
 	private static final float MAX_SNOW_SLOPE = 0.8F;
 	/** How much of the slope is left when the camera is under a roof, so rain does not lean in through the walls. */
 	private static final float SHELTERED = 0.25F;
@@ -27,6 +28,12 @@ public final class ClientWind {
 
 	public static Wind at(ClientLevel level, float partialTick) {
 		return WindField.at((double) level.getGameTime() + partialTick, level.getRainLevel(partialTick), level.getThunderLevel(partialTick));
+	}
+
+	/** Sideways blocks per block of fall for rain in the open at a position. */
+	static double rainSlope(ClientLevel level, double x, double z) {
+		double gust = WindField.gust(level.getGameTime(), x, z);
+		return Math.min(MAX_RAIN_SLOPE, at(level, 1).strength() * RAIN_SLOPE * gust);
 	}
 
 	static void tick(ClientLevel level, Vec3 camera) {
@@ -53,7 +60,7 @@ public final class ClientWind {
 			float open = Mth.lerp(partialTick, exposureBefore, exposure);
 			// Snow drifts gently in light wind and is swept along in a storm.
 			return new Slant(WindField.gusts((double) level.getGameTime() + partialTick), wind.x(), wind.z(),
-					strength * 0.5F * open, strength * strength * open,
+					strength * RAIN_SLOPE * open, strength * strength * open,
 					camera, Mth.lerp(partialTick, pivotYBefore, ClientWind.pivotY));
 		}
 
