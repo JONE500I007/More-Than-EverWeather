@@ -47,6 +47,11 @@ public class WindClientTest implements FabricClientGameTest {
 				context.waitTicks(3);
 				context.takeScreenshot("rain-" + yaw);
 			}
+			for (int pitch : new int[] {-60, 60}) {
+				look(server, 0, pitch);
+				context.waitTicks(3);
+				context.takeScreenshot("rain-pitch-" + pitch);
+			}
 			server.runCommand("weather thunder");
 			context.waitTicks(130);
 			look(server, 0, 0);
@@ -118,7 +123,7 @@ public class WindClientTest implements FabricClientGameTest {
 		}
 	}
 
-	/** The same lines seen from both sides and nearly end on. The curl has to be on top and lead the way every time. */
+	/** The same kind of line seen from both sides, end on and at an angle. The curl has to be on top and lead the way. */
 	private static void streaks(ClientGameTestContext context, TestServerContext server) {
 		Wind wind = context.computeOnClient(minecraft -> ClientWind.at(minecraft.level, 1));
 		float along = (float) Math.toDegrees(Math.atan2(-wind.x(), wind.z()));

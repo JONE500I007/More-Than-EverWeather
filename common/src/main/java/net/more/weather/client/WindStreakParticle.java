@@ -16,7 +16,7 @@ import org.joml.Vector3f;
 
 import net.more.weather.wind.WindField.Wind;
 
-/** A line of wind, three times as long as it is high, that points the way the wind blows from every viewing angle. */
+/** A line of wind, three times as long as it is high, on an upright plane that points the way the wind blows. */
 final class WindStreakParticle extends WindParticle {
 	private static final int SQUARES = 3;
 
@@ -38,25 +38,21 @@ final class WindStreakParticle extends WindParticle {
 				(float) (Mth.lerp(partialTick, this.yo, this.y) - eye.y),
 				(float) (Mth.lerp(partialTick, this.zo, this.z) - eye.z));
 
-		float distance = center.length();
-		// Turn around the wind direction until the picture faces the camera.
-		Vector3f normal = center.negate(new Vector3f()).normalize();
-		normal.sub(this.direction.mul(normal.dot(this.direction), new Vector3f()));
-		float facing = normal.length();
-		// Looking straight along the wind there is only an edge to see, and right in front of the camera a line would fill the screen.
-		float visible = Math.clamp((facing - 0.15F) / 0.25F, 0, 1) * Math.clamp((distance - 1.5F) / 2.5F, 0, 1);
+		// Right in front of the camera a line would fill the screen.
+		float visible = Math.clamp((center.length() - 1.5F) / 2.5F, 0, 1);
 		if (visible <= 0) {
 			return;
 		}
-		normal.div(facing);
 
+		// The picture stands still in the world and never turns to the camera. Particles are only drawn from the front, so from
+		// behind the same plane is drawn facing the other way.
 		Vector3f right = new Vector3f(this.direction);
-		Vector3f up = normal.cross(right, new Vector3f());
-		// From the other side the picture would be upside down, so turn it round and mirror it instead.
-		boolean mirrored = up.y < 0;
+		Vector3f up = new Vector3f(0, 1, 0);
+		Vector3f normal = right.cross(up, new Vector3f());
+		boolean mirrored = normal.dot(center) > 0;
 		if (mirrored) {
 			right.negate();
-			up.negate();
+			normal.negate();
 		}
 
 		Quaternionf rotation = new Quaternionf().setFromNormalized(new Matrix3f(right, up, normal));
