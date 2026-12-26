@@ -18,6 +18,7 @@
 		"client.CloudRendererMixin",
 		"client.EnvironmentAttributeSystemMixin",
 		"client.GlobalSettingsUniformMixin",
+		"client.OptionsScreenMixin",
 		"client.SectionBufferBuilderMixin",
 		"client.SectionCompilerMixin",
 		"client.ShaderConfigsMixin",

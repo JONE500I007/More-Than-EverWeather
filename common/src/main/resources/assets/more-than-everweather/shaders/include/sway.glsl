@@ -15,6 +15,8 @@ layout(std140) uniform MoreThanEverWeatherSway {
     vec4 SwayCamera;
     // Noise cells per block, for the large and small gusts.
     vec2 SwayGustScale;
+    // What the player has set: how much plants (x) and leaves (y) move, 1 is usual.
+    vec2 SwayAmount;
 };
 
 const int SWAY_SOFT = 1;
@@ -62,11 +64,11 @@ vec3 sway_move(int kind, float open, float height, vec3 at, float skyLight) {
         vec3 rustle = sin(wave.zwz + vec3(1.3, 1.7, -1.1) * at.y);
         if (kind == SWAY_VINE) {
             // Vines are only 0.05 blocks away from their wall.
-            return open * min(0.03, 0.01 + 0.03 * strength) * vec3(rustle.x, 0.0, rustle.y);
+            return min(1.0, SwayAmount.y) * open * min(0.03, 0.01 + 0.03 * strength) * vec3(rustle.x, 0.0, rustle.y);
         }
         vec3 offset = (0.008 + 0.03 * strength) * rustle;
         offset.xz += SwayWind.xy * strength * (0.03 + 0.05 * roll);
-        return open * offset;
+        return SwayAmount.y * open * offset;
     }
 
     height = clamp(height, 0.0, 7.0);
@@ -78,7 +80,7 @@ vec3 sway_move(int kind, float open, float height, vec3 at, float skyLight) {
     float lean = strength * (0.45 + 0.28 * roll) + 0.03 * roll + 0.07 * strength * flutter.x;
     float side = (0.015 + 0.08 * strength) * flutter.y;
     // Bends more towards the tip.
-    float bend = height * height / (height + 0.6);
+    float bend = SwayAmount.x * height * height / (height + 0.6);
     if (kind == SWAY_STIFF) {
         bend *= 0.15;
     } else if (kind == SWAY_HANGING) {

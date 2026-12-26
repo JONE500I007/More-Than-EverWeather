@@ -14,6 +14,9 @@
 		"main": [
 			"net.more.weather.fabric.MoreThanEverWeatherFabric"
 		],
+		"modmenu": [
+			"net.more.weather.fabric.ModMenuSettings"
+		],
 		"fabric-datagen": [
 			"net.more.weather.fabric.MoreThanEverWeatherDataGenerator"
 		]

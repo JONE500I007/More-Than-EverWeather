@@ -21,13 +21,13 @@ final class WindStreakParticle extends WindParticle {
 	private final Vector3f direction;
 	private final int squares;
 
-	WindStreakParticle(ClientLevel level, double x, double y, double z, Wind wind, List<TextureAtlasSprite> frames, int lifetime) {
+	WindStreakParticle(ClientLevel level, double x, double y, double z, Wind wind, List<TextureAtlasSprite> frames, int lifetime, float opacity) {
 		super(level, x, y, z, frames, lifetime);
 		this.direction = new Vector3f((float) wind.x(), 0, (float) wind.z());
 		this.squares = Math.max(1, this.sprite.contents().width() / this.sprite.contents().height());
 		// One texture pixel is as big as a pixel on a block.
 		this.quadSize = 0.5F;
-		this.alpha = 0.8F;
+		this.alpha = opacity;
 	}
 
 	@Override

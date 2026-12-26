@@ -29,7 +29,8 @@ public final class WindEffects {
 	private static final WindSprites[] PUFFS = {WindSprites.DUST_PUFF, WindSprites.DUST_PUFF_WIDE, WindSprites.DUST_PUFF_TALL};
 	private static final WindSprites[] BILLOWS = {WindSprites.DUST_BILLOW, WindSprites.DUST_BILLOW_WIDE};
 	private static final int NEAREST = 5;
-	private static final int FARTHEST = 24;
+	/** The usual distance, for which there are {@link #DUST_TRIES}. */
+	private static final int DUST_DISTANCE = 24;
 	/** Nothing is made on ground further than this above or below the camera, such as over the player's head in a cave. */
 	private static final int HEIGHT = 12;
 	private static final double DUST_STRENGTH = 0.38;
@@ -55,17 +56,19 @@ public final class WindEffects {
 		Landings.tick(level, camera, wind, amount);
 
 		// About one line every ten seconds in a light breeze, and three a second in a thunderstorm.
-		if (random.nextDouble() < amount * 0.15 * wind.strength() * wind.strength()) {
-			BlockPos ground = randomGround(level, camera, random);
+		if (random.nextDouble() < amount * Settings.factor(Settings.WIND_LINES) * 0.15 * wind.strength() * wind.strength()) {
+			BlockPos ground = randomGround(level, camera, Settings.WIND_LINE_DISTANCE.get(), random);
 			if (ground != null) {
 				addStreak(level, random.nextInt(wind.strength() > 0.45 ? STREAKS.length : CALM_STREAKS), ground.getX() + random.nextDouble(), ground.getY() + 1.5 + random.nextDouble() * 6,
 						ground.getZ() + random.nextDouble(), wind);
 			}
 		}
 
-		for (int i = 0; i < DUST_TRIES; i++) {
+		int dustDistance = Settings.DUST_DISTANCE.get();
+		double tries = DUST_TRIES * Settings.factor(Settings.DUST_AMOUNT) * (dustDistance - NEAREST) / (DUST_DISTANCE - NEAREST);
+		for (int i = 0; i < Math.round(tries); i++) {
 			if (random.nextDouble() < amount * wind.strength()) {
-				BlockPos ground = randomGround(level, camera, random);
+				BlockPos ground = randomGround(level, camera, dustDistance, random);
 				if (ground != null) {
 					addDust(level, ground, wind, random);
 				}
@@ -74,22 +77,22 @@ public final class WindEffects {
 	}
 
 	/** The air above a random piece of ground under the open sky near the camera, or null if the ground is too high or too low. */
-	private static BlockPos randomGround(ClientLevel level, Vec3 camera, RandomSource random) {
+	private static BlockPos randomGround(ClientLevel level, Vec3 camera, int farthest, RandomSource random) {
 		double angle = random.nextDouble() * 2 * Math.PI;
-		double distance = Mth.lerp(random.nextDouble(), NEAREST, FARTHEST);
+		double distance = Mth.lerp(random.nextDouble(), NEAREST, farthest);
 		BlockPos column = BlockPos.containing(camera.x + Math.cos(angle) * distance, camera.y, camera.z + Math.sin(angle) * distance);
 		BlockPos ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, column);
 		return Math.abs(ground.getY() - camera.y) <= HEIGHT ? ground : null;
 	}
 
 	public static void addStreak(ClientLevel level, int kind, double x, double y, double z, Wind wind) {
-		addLine(level, STREAKS[kind], x, y, z, wind, 0xFFFFFF);
+		addLine(level, STREAKS[kind], x, y, z, wind, 0xFFFFFF, Settings.factor(Settings.WIND_LINE_OPACITY));
 	}
 
-	private static void addLine(ClientLevel level, WindSprites sprites, double x, double y, double z, Wind wind, int color) {
+	private static void addLine(ClientLevel level, WindSprites sprites, double x, double y, double z, Wind wind, int color, double opacity) {
 		List<TextureAtlasSprite> frames = sprites.get();
 		if (!frames.isEmpty()) {
-			WindStreakParticle line = new WindStreakParticle(level, x, y, z, wind, frames, frames.size() * 2);
+			WindStreakParticle line = new WindStreakParticle(level, x, y, z, wind, frames, frames.size() * 2, (float) opacity);
 			double speed = 0.05 + 0.3 * wind.strength();
 			line.setParticleSpeed(wind.x() * speed, 0, wind.z() * speed);
 			line.setColor(ARGB.red(color) / 255F, ARGB.green(color) / 255F, ARGB.blue(color) / 255F);
@@ -108,6 +111,9 @@ public final class WindEffects {
 		BlockState state = level.getBlockState(ground);
 		snow |= state.is(Blocks.SNOW_BLOCK) || state.is(Blocks.POWDER_SNOW);
 		Biome.Precipitation falling = level.precipitationAt(above);
+		if (snow && !Settings.BLOWING_SNOW.get()) {
+			return;
+		}
 		if (!snow && !isDusty(state) || falling != Biome.Precipitation.NONE && !(snow && falling == Biome.Precipitation.SNOW)) {
 			return;
 		}
@@ -117,11 +123,11 @@ public final class WindEffects {
 		double z = above.getZ() + random.nextDouble();
 		int color = shade(state.getMapColor(level, ground).col, snow ? 1 : random.nextFloat());
 		double choice = random.nextDouble();
-		if (strength > 0.6 && choice < 0.12 * strength) {
+		if (Settings.DUST_CLOUDS.get() && strength > 0.6 && choice < 0.12 * strength) {
 			double size = 0.7 + strength * (0.3 + random.nextDouble() * 0.9);
 			addDust(level, DustKind.BILLOW, BILLOWS, x, y, z, size, size * 0.7 + random.nextDouble() * random.nextDouble() * 2, 34 + random.nextInt(18), color, random);
-		} else if (strength > 0.45 && choice < 0.2) {
-			addLine(level, WindSprites.DUST_STREAK, x, y + 0.45, z, wind, color);
+		} else if (Settings.DUST_STREAKS.get() && strength > 0.45 && choice < 0.2) {
+			addLine(level, WindSprites.DUST_STREAK, x, y + 0.45, z, wind, color, 0.8 * Settings.factor(Settings.DUST_OPACITY));
 		} else if (choice < 0.5) {
 			double size = 0.4 + 0.45 * Math.min(1, strength) + random.nextDouble() * 0.15;
 			// Most dust keeps close to the ground.
@@ -143,7 +149,7 @@ public final class WindEffects {
 		}
 		double speed = 0.4 * (0.8 + random.nextDouble() * 0.4);
 		DustParticle dust = new DustParticle(kind, level, x, y + hover, z, frames, lifetime, speed, hover);
-		dust.scaleTo((float) size);
+		dust.scaleTo((float) (size * Settings.factor(Settings.DUST_SIZE)));
 		dust.setColor(ARGB.red(color) / 255F, ARGB.green(color) / 255F, ARGB.blue(color) / 255F);
 		Minecraft.getInstance().particleEngine.add(dust);
 	}

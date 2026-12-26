@@ -28,14 +28,14 @@ import net.more.weather.wind.WindField.Wind;
  * Splashes and snowflakes where rain and snow really land. Random drops are followed along their slant to the first thing in
  * their way, so they also hit the side of walls that face the wind, and it stays dry behind them.
  */
-final class Landings {
+public final class Landings {
 	private static final int DROPS = 36;
 	private static final double RADIUS = 14;
-	/** More splashes farther away. Spread over so much ground they are few in each place, but there are many in view. */
+	/** More splashes farther away, up to the usual distance. Spread over so much ground they are few in each place, but there are many in view. */
 	private static final int FAR_DROPS = 110;
 	private static final double FAR_RADIUS = 72;
 	private static final double FAR_HEIGHT = 40;
-	/** Farther away nobody could see droplets, or snowflakes on the ground. */
+	/** Farther away nobody could see droplets. */
 	private static final double DETAILED = 22;
 	private static final double HEIGHT = 12;
 	/** Snowflakes stay for so much longer than splashes that far fewer are needed. */
@@ -44,12 +44,27 @@ final class Landings {
 	private Landings() {
 	}
 
+	/** The part of the game's own splashes to keep. */
+	public static double shareOfGame() {
+		return Settings.factor(Settings.SPLASHES) * Settings.factor(Settings.RAIN_AMOUNT);
+	}
+
 	static void tick(ClientLevel level, Vec3 camera, Wind wind, double amount) {
 		float rain = level.getRainLevel(1);
 		if (rain <= 0.2F) {
 			return;
 		}
 		amount *= ClientSky.falling();
+		double splashes = Settings.factor(Settings.SPLASHES) * Settings.factor(Settings.RAIN_AMOUNT);
+		double flakes = Settings.factor(Settings.SNOWFLAKES) * Settings.factor(Settings.SNOW_AMOUNT);
+		// What falls at a place is only known later, so there are enough drops for both and some of them are left out then.
+		double most = Math.max(splashes, flakes);
+		if (most <= 0) {
+			return;
+		}
+		amount *= most;
+		Shares shares = new Shares(splashes / most, flakes / most, Settings.SPLASH_DISTANCE.get(), Settings.SNOWFLAKE_DISTANCE.get());
+		double farthest = Math.max(splashes > 0 ? shares.rainDistance : 0, flakes > 0 ? shares.snowDistance : 0);
 
 		Minecraft minecraft = Minecraft.getInstance();
 		RandomSource random = level.getRandom();
@@ -57,11 +72,17 @@ final class Landings {
 				entity -> !entity.isSpectator() && !entity.isInvisible()
 						&& (entity != minecraft.getCameraEntity() || !minecraft.options.getCameraType().isFirstPerson()));
 
-		drops(level, camera, wind, DROPS * rain * amount, 0, RADIUS, HEIGHT, bodies, random);
-		drops(level, camera, wind, FAR_DROPS * rain * amount, RADIUS, FAR_RADIUS, FAR_HEIGHT, List.of(), random);
+		drops(level, camera, wind, DROPS * rain * amount, 0, RADIUS, HEIGHT, shares, bodies, random);
+		if (farthest > RADIUS) {
+			drops(level, camera, wind, FAR_DROPS * rain * amount * (farthest - RADIUS) / (FAR_RADIUS - RADIUS), RADIUS, farthest, FAR_HEIGHT, shares, List.of(), random);
+		}
 	}
 
-	private static void drops(ClientLevel level, Vec3 camera, Wind wind, double count, double nearest, double farthest, double height, List<LivingEntity> bodies,
+	/** The part of the drops that is used where it rains and where it snows, and how far away. */
+	private record Shares(double rain, double snow, double rainDistance, double snowDistance) {
+	}
+
+	private static void drops(ClientLevel level, Vec3 camera, Wind wind, double count, double nearest, double farthest, double height, Shares shares, List<LivingEntity> bodies,
 			RandomSource random) {
 		// A part of a drop is a chance for one.
 		int drops = (int) (count + random.nextDouble());
@@ -72,16 +93,17 @@ final class Landings {
 			double z = camera.z + Math.sin(angle) * distance;
 			int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(x), (int) Math.floor(z));
 			if (Math.abs(ground - camera.y) <= height) {
-				followDrop(level, x, ground, z, distance, wind, bodies, random);
+				followDrop(level, x, ground, z, distance, wind, shares, bodies, random);
 			}
 		}
 	}
 
 	/** Follows a drop that would land at a position if nothing stood in its way. */
-	private static void followDrop(ClientLevel level, double x, double ground, double z, double distance, Wind wind, List<LivingEntity> bodies, RandomSource random) {
+	private static void followDrop(ClientLevel level, double x, double ground, double z, double distance, Wind wind, Shares shares, List<LivingEntity> bodies, RandomSource random) {
 		Biome.Precipitation kind = level.getPrecipitationAt(BlockPos.containing(x, ground, z));
 		boolean snow = kind == Biome.Precipitation.SNOW;
-		if (kind == Biome.Precipitation.NONE || snow && (distance > DETAILED || random.nextFloat() >= SNOWFLAKE_CHANCE)) {
+		if (kind == Biome.Precipitation.NONE || distance > (snow ? shares.snowDistance : shares.rainDistance)
+				|| random.nextFloat() >= (snow ? shares.snow * SNOWFLAKE_CHANCE : shares.rain)) {
 			return;
 		}
 
@@ -126,7 +148,7 @@ final class Landings {
 			return;
 		}
 		// A splash would be left hanging in the air when a body moves on, so only droplets come off those.
-		if (!onBody) {
+		if (!onBody && (!onFluid || Settings.RIPPLES.get())) {
 			List<TextureAtlasSprite> frames = (onFluid ? WindSprites.RAIN_RIPPLE : splash(level, random)).get();
 			if (!frames.isEmpty()) {
 				SplashParticle splash = new SplashParticle(level, hit, face, onFluid, frames);
@@ -135,7 +157,7 @@ final class Landings {
 				Minecraft.getInstance().particleEngine.add(splash);
 			}
 		}
-		if (distance > DETAILED) {
+		if (distance > DETAILED || !Settings.DROPLETS.get()) {
 			return;
 		}
 		throwDroplets(level, hit, face, fall, onFluid ? 1 : 1 + random.nextInt(3), random);

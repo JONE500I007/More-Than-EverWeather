@@ -59,13 +59,16 @@ public final class Precipitation {
 		if (state.intensity <= 0) {
 			return;
 		}
-		int radius = Minecraft.getInstance().options.weatherRadius().get();
+		int radius = Minecraft.getInstance().options.weatherRadius().get() * Settings.DISTANCE_BOOST.get() / 100;
 		state.radius = radius;
 
 		Wind wind = ClientWind.at(level, partialTick);
 		Gusts gusts = ClientWind.gusts(level.getGameTime(), partialTick);
 		double pivot = ClientWind.pivot(partialTick);
-		double falling = ClientSky.falling();
+		double rainFalling = ClientSky.falling() * Settings.factor(Settings.RAIN_AMOUNT);
+		double snowFalling = ClientSky.falling() * Settings.factor(Settings.SNOW_AMOUNT);
+		double rainAlpha = Settings.factor(Settings.RAIN_OPACITY);
+		double snowAlpha = 0.8 * Settings.factor(Settings.SNOW_OPACITY);
 		RandomSource random = RandomSource.createThreadLocalInstance();
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 		int cameraY = Mth.floor(camera.y);
@@ -88,9 +91,9 @@ public final class Precipitation {
 
 				int seed = x * x * 3121 + x * 45238971 ^ z * z * 418711 + z * 13761;
 				random.setSeed(seed);
-				// In a drizzle most columns are empty. They come and go by fading.
-				double here = Math.clamp((falling - Mth.frac(seed * 0.61803398875)) * 8 + falling, 0, 1);
-				if (here <= 0) {
+				// In a drizzle most columns are empty.
+				double place = Mth.frac(seed * 0.61803398875);
+				if (here(Math.max(rainFalling, snowFalling), place) <= 0) {
 					continue;
 				}
 				Biome.Precipitation kind = level.getPrecipitationAt(pos.set(camera.x + Math.clamp(middleX, -radius, radius), cameraY, camera.z + Math.clamp(middleZ, -radius, radius)));
@@ -98,6 +101,10 @@ public final class Precipitation {
 					continue;
 				}
 				boolean snowing = kind == Biome.Precipitation.SNOW;
+				double here = here(snowing ? snowFalling : rainFalling, place);
+				if (here <= 0) {
+					continue;
+				}
 				double slope = ClientWind.slope(snowing, wind.strength(), gusts.at(x + 0.5, z + 0.5));
 
 				// The heights between which it is close enough, first by its own height and then by the distance to the side.
@@ -139,7 +146,7 @@ public final class Precipitation {
 
 				List<Strip> strips = snowing ? this.snow : this.rain;
 				double length = Math.sqrt(1 + slope * slope);
-				Column column = new Column(middleX, middleZ, wind.x() * slope, wind.z() * slope, pivot, camera.y, slope > 0.9, length / (snowing ? 1 + STREAKS * ClientWind.extreme(wind.strength()) : 1), (float) (state.intensity * here * (snowing ? 0.8 : 1)),
+				Column column = new Column(middleX, middleZ, wind.x() * slope, wind.z() * slope, pivot, camera.y, slope > 0.9, length / (snowing ? 1 + STREAKS * ClientWind.extreme(wind.strength()) : 1), (float) (state.intensity * here * (snowing ? snowAlpha : rainAlpha)),
 						radius, u, v % 1, light);
 				if (slope > 0.9) {
 					// These end in the air beside the player, so they fade towards their ends.
@@ -156,6 +163,11 @@ public final class Precipitation {
 		for (int i = 0; i < this.snow.size(); i++) {
 			state.snowColumns.add(COUNTED);
 		}
+	}
+
+	/** How visible a column is when only some of them fall. They come and go by fading. */
+	private static double here(double falling, double place) {
+		return Math.clamp((falling - place) * 8 + falling, 0, 1);
 	}
 
 	private int highestGround(ClientLevel level, Vec3 camera, int reach) {

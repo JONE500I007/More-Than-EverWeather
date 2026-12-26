@@ -26,7 +26,7 @@ import net.more.weather.wind.WindField.Wind;
 public final class SwayUniform {
 	public static final String NAME = "MoreThanEverWeatherSway";
 
-	private static final int SIZE = new Std140SizeCalculator().putVec4().putIVec4().putVec4().putVec4().putVec4().putVec4().putVec4().putVec2().get();
+	private static final int SIZE = new Std140SizeCalculator().putVec4().putIVec4().putVec4().putVec4().putVec4().putVec4().putVec4().putVec2().putVec2().get();
 	/**
 	 * Two slow waves that roll through fields and two quick ones that make single plants tremble: radians per block, and per second.
 	 * The speeds never change, only how far things move. Otherwise the waves would jump whenever the wind changes.
@@ -83,6 +83,7 @@ public final class SwayUniform {
 					.putVec4(phase[0], phase[1], phase[2], phase[3])
 					.putVec4((float) Mth.frac(camera.x), (float) camera.y, (float) Mth.frac(camera.z), Mth.floor(camera.y))
 					.putVec2((float) (1 / WindField.GUST_SIZE), (float) (WindField.SMALL_GUSTS / WindField.GUST_SIZE))
+					.putVec2((float) Settings.factor(Settings.PLANT_SWAY), (float) Settings.factor(Settings.LEAF_SWAY))
 					.get();
 			RenderSystem.getDevice().createCommandEncoder().writeToBuffer(buffer.slice(), data);
 		}

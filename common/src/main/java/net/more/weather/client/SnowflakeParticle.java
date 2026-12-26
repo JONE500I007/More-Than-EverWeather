@@ -23,7 +23,6 @@ final class SnowflakeParticle extends WindParticle {
 	private static final int SINK_TICKS = 16;
 	private static final double SINK_DEPTH = 0.05;
 	private static final int LIE_DOWN_TICKS = 14;
-	private static final int STAY_TICKS = 40;
 	private static final int MELT_TICKS = 70;
 
 	private final Solids solids;
@@ -47,7 +46,9 @@ final class SnowflakeParticle extends WindParticle {
 		this.face = face;
 		this.onWater = onWater;
 		this.fallTicks = Math.max(1, (int) (distance / FALL_SPEED));
-		this.stayTicks = STAY_TICKS + this.random.nextInt(STAY_TICKS);
+		// Around the time that is set, but not the same for all.
+		int shortest = Settings.SNOWFLAKE_TIME.get() * 40 / 3;
+		this.stayTicks = shortest + this.random.nextInt(shortest + 1);
 		this.lifetime = this.fallTicks + (onWater ? SINK_TICKS : this.stayTicks + MELT_TICKS);
 		this.sway = this.random.nextDouble() * 2 * Math.PI;
 		this.quadSize = 7 * 0.03F;

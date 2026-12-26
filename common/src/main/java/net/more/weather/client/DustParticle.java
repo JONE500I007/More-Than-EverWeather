@@ -120,11 +120,14 @@ final class DustParticle extends WindParticle {
 
 	@Override
 	public void extract(QuadParticleRenderState state, Camera camera, float partialTick) {
+		float usual = this.alpha;
+		this.alpha *= (float) Settings.factor(Settings.DUST_OPACITY);
 		if (this.isLying()) {
 			this.extractLying(state, camera, partialTick);
 		} else {
 			super.extract(state, camera, partialTick);
 		}
+		this.alpha = usual;
 	}
 
 	/** Joins the cloud that is already here, or becomes one. */
@@ -146,13 +149,13 @@ final class DustParticle extends WindParticle {
 			this.gathered = 1;
 			this.frames = frames;
 			this.lifetime = this.age + 40;
-			this.quadSize = 0.3F;
+			this.quadSize = 0.3F * (float) Settings.factor(Settings.DUST_SIZE);
 		}
 	}
 
 	private void tickCloud() {
 		this.setSprite(this.frames.get(this.age / CLOUD_FRAME_TICKS % this.frames.size()));
-		float size = 0.3F + 0.5F * Math.min(this.gathered, FULL) / FULL;
+		float size = (0.3F + 0.5F * Math.min(this.gathered, FULL) / FULL) * (float) Settings.factor(Settings.DUST_SIZE);
 		this.quadSize += (size - this.quadSize) * 0.2F;
 		this.alpha = Math.min(1, (this.lifetime - this.age) / 15F);
 		if (this.gathered >= FULL && this.cloudPos != null) {

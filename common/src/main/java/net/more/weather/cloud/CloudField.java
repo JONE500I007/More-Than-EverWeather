@@ -33,7 +33,12 @@ public final class CloudField {
 
 	/** There is a cloud wherever the noise is above this. */
 	public static double threshold(CloudBand band, double rain, double thunder) {
-		double place = (1 - band.cover(rain, thunder)) * (SORTED.length - 1);
+		return threshold(band.cover(rain, thunder));
+	}
+
+	/** @param cover the part of the sky to cover. More than all of it is the same as all of it. */
+	static double threshold(double cover) {
+		double place = (1 - Math.clamp(cover, 0, 1)) * (SORTED.length - 1);
 		int index = (int) place;
 		return lerp(place - index, SORTED[index], SORTED[Math.min(index + 1, SORTED.length - 1)]);
 	}

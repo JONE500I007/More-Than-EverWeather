@@ -51,14 +51,15 @@ public final class ClientWind {
 
 	/** Sideways blocks per block of fall. Snow drifts gently in light wind and is swept along in a storm. */
 	static double slope(boolean snow, double strength, double gust) {
+		double slant = Settings.factor(snow ? Settings.SNOW_SLANT : Settings.RAIN_SLANT);
 		double usual = snow ? Math.min(MAX_SNOW_SLOPE, strength * strength * gust) : Math.min(MAX_RAIN_SLOPE, strength * 0.5 * gust);
 		// Gusts count for less here. Otherwise columns next to each other would point in very different directions.
-		return usual + SkyWind.extreme(strength) * (snow ? STORM_SNOW_SLOPE : STORM_RAIN_SLOPE) * (0.8 + 0.2 * gust);
+		return slant * (usual + SkyWind.extreme(strength) * (snow ? STORM_SNOW_SLOPE : STORM_RAIN_SLOPE) * (0.8 + 0.2 * gust));
 	}
 
 	/** No slope is more than this. */
 	static double steepest(double strength) {
-		return slope(true, strength, 1.5);
+		return Math.max(slope(true, strength, 1.5), slope(false, strength, 1.5));
 	}
 
 	static double extreme(double strength) {
@@ -104,7 +105,8 @@ public final class ClientWind {
 		// The way of calm wind is known for all times. What the wind of this moment does differently has to be added up.
 		Wind calm = WindField.at(level.getGameTime(), 0, 0);
 		double calmSpeed = WindField.cloudSpeed(calm.strength());
-		double speed = WindField.cloudSpeed(windNow.strength());
+		// The speed that a player has set is added up here too, so that clouds do not jump when it is changed.
+		double speed = WindField.cloudSpeed(windNow.strength()) * Settings.factor(Settings.CLOUD_SPEED);
 		stormXBefore = stormX;
 		stormZBefore = stormZ;
 		stormX += windNow.x() * speed - calm.x() * calmSpeed;
