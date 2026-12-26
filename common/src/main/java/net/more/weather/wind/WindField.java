@@ -45,6 +45,16 @@ public final class WindField {
 		return new Wind(x / calm, z / calm, Math.min(1, strength));
 	}
 
+	/**
+	 * How much faster than in calm weather the wind carries clouds, in blocks per tick before the drift of their height. Storms do not
+	 * depend on the time alone, so this has to be added up while they last.
+	 */
+	public static double stormSpeed(Wind wind, double time) {
+		double more = wind.strength() - at(time, 0, 0).strength();
+		// Calm wind never reaches 0.55, so there is no jump when the rain starts.
+		return GUST_SPEED * (Math.max(0, more) + 1.6 * Math.max(0, wind.strength() - 0.55));
+	}
+
 	/** How much a passing gust strengthens or weakens the wind at a position. See {@link Gusts#at}. */
 	public static double gust(double time, double x, double z) {
 		return gusts(time).at(x, z);

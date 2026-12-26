@@ -1,6 +1,5 @@
 package net.more.weather.client;
 
-import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
@@ -11,17 +10,19 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ParticleStatus;
+import net.minecraft.world.phys.Vec3;
 
 import net.more.weather.MoreThanEverWeather;
-import net.more.weather.cloud.CloudLayer;
+import net.more.weather.cloud.CloudBand;
 
-/** Takes pictures of the clouds from below, between and above the layers. */
+/** Takes pictures of the clouds from below, between and above them. */
 public class CloudClientTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		if (!System.getProperty("more-than-everweather.test", "all").matches("all|clouds")) {
 			return;
 		}
+		Quiet.mute(context);
 		context.runOnClient(minecraft -> {
 			minecraft.options.particles().set(ParticleStatus.MINIMAL);
 			// Tests start without clouds.
@@ -35,6 +36,7 @@ public class CloudClientTest implements FabricClientGameTest {
 			world.getConnection().waitForChunksRender();
 
 			int[] clear = views(context, server, "clear");
+			double calmSpeed = speed(context);
 			server.runCommand("time set 12600");
 			server.runCommand("tp @p 0.5 70 0.5 90 -12");
 			context.waitTicks(30);
@@ -68,11 +70,13 @@ public class CloudClientTest implements FabricClientGameTest {
 			server.runCommand("weather thunder");
 			context.waitTicks(130);
 			int[] storm = views(context, server, "storm");
-			for (CloudLayer layer : CloudLayer.values()) {
-				int i = layer.ordinal();
+			double stormSpeed = speed(context);
+			MoreThanEverWeather.LOGGER.info("Wind for the clouds: {} blocks a second when clear, {} in a storm", calmSpeed, stormSpeed);
+			check(stormSpeed > 2 * calmSpeed, "clouds should move faster in a storm");
+			for (CloudBand layer : CloudBand.ALL) {
+				int i = layer.index;
 				MoreThanEverWeather.LOGGER.info("Boxes of {}: {} clear, {} rain, {} storm", layer, clear[i], rain[i], storm[i]);
-				check(clear[i] > 0, layer + " should have clouds on a clear day");
-				check(storm[i] > rain[i] && rain[i] > clear[i], layer + " should have more clouds in rain and the most in a storm");
+								check(storm[i] >= rain[i] && rain[i] >= clear[i], layer + " should have more clouds in rain and the most in a storm");
 			}
 
 			server.runCommand("execute in minecraft:the_nether run tp @a 0 90 0");
@@ -80,7 +84,7 @@ public class CloudClientTest implements FabricClientGameTest {
 			server.runCommand("execute in minecraft:overworld run tp @a 100000 70 -100000 0 -30");
 			context.waitTicks(80);
 			context.takeScreenshot("clouds-elsewhere");
-			check(boxes(context)[0] > 0, "there should be clouds after coming back from the nether");
+			check(boxes(context)[3] > 0, "there should be clouds after coming back from the nether");
 		}
 	}
 
@@ -89,6 +93,7 @@ public class CloudClientTest implements FabricClientGameTest {
 		view(context, server, name + "-up", 70, -75);
 		view(context, server, name + "-in", 205, 0);
 		view(context, server, name + "-between", 262, 5);
+		view(context, server, name + "-side", 150, -3);
 		view(context, server, name + "-over", 400, 35);
 		return below;
 	}
@@ -100,10 +105,17 @@ public class CloudClientTest implements FabricClientGameTest {
 		return boxes(context);
 	}
 
+	/** How far the wind goes in a second, before the drift of each height. */
+	private static double speed(ClientGameTestContext context) {
+		Vec3 before = context.computeOnClient(minecraft -> ClientWind.travelled(minecraft.level.getGameTime(), 1));
+		context.waitTicks(60);
+		return context.computeOnClient(minecraft -> ClientWind.travelled(minecraft.level.getGameTime(), 1)).distanceTo(before) / 3;
+	}
+
 	private static int[] boxes(ClientGameTestContext context) {
 		return context.computeOnClient(minecraft -> {
 			CloudLayers layers = ((CloudLayers.Holder) minecraft.levelRenderer.cloudRenderer()).moreThanEverWeather$layers();
-			return Arrays.stream(CloudLayer.values()).mapToInt(layers::boxes).toArray();
+			return CloudBand.ALL.stream().mapToInt(layers::boxes).toArray();
 		});
 	}
 

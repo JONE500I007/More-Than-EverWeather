@@ -27,6 +27,7 @@ public class PlantClientTest implements FabricClientGameTest {
 		if (!System.getProperty("more-than-everweather.test", "all").matches("all|plants")) {
 			return;
 		}
+		Quiet.mute(context);
 		context.runOnClient(minecraft -> minecraft.options.particles().set(ParticleStatus.MINIMAL));
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();

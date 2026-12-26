@@ -20,6 +20,7 @@ public class PlantSpeedClientTest implements FabricClientGameTest {
 		if (!System.getProperty("more-than-everweather.test", "all").equals("speed")) {
 			return;
 		}
+		Quiet.mute(context);
 		context.runOnClient(minecraft -> {
 			minecraft.options.particles().set(ParticleStatus.MINIMAL);
 			minecraft.options.enableVsync().set(false);

@@ -103,4 +103,18 @@ class WindFieldTest {
 		}
 		assertTrue(mostDifferent < -0.9, "the wind should turn right round, got " + mostDifferent);
 	}
+
+	@Test
+	void stormsCarryCloudsFaster() {
+		double calm = 0;
+		double storm = 0;
+		for (int time = 0; time < 36000; time += 50) {
+			assertEquals(0, WindField.stormSpeed(WindField.at(time, 0, 0), time), 1e-9);
+			calm += WindField.at(time, 0, 0).strength() * 1.3;
+			storm += WindField.at(time, 0, 0).strength() * 1.3 + WindField.stormSpeed(WindField.at(time, 1, 1), time);
+			assertTrue(WindField.stormSpeed(WindField.at(time, 1, 1), time) > WindField.stormSpeed(WindField.at(time, 1, 0), time));
+		}
+		System.out.printf("Clouds at Y 192 move %.2f blocks a second in calm weather and %.2f in a storm%n", calm / 720 * 20 * 0.086, storm / 720 * 20 * 0.086);
+		assertTrue(storm > 3 * calm);
+	}
 }

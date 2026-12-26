@@ -1,30 +1,70 @@
 package net.more.weather.cloud;
 
+import java.util.Arrays;
+
 /**
  * Where the clouds are. Like the wind, this only depends on the time and the weather, so all players on a server see the same sky.
  *
- * <p>Positions are those in the pattern of a layer, which drifts with the wind as a whole. While it drifts, the clouds slowly grow
+ * <p>Positions are those in the pattern of a band, which drifts with the wind as a whole. While it drifts, the clouds slowly grow
  * and shrink.
  */
 public final class CloudField {
 	/** Ticks in which the shape of a cloud changes completely. */
 	private static final double LIFETIME = 4800;
-	/** Between the edge of a cloud and its densest part, in noise. */
+	/** Between the edge of a cloud and its densest part, in noise, where there are many clouds. */
 	private static final double SOFTNESS = 0.17;
+	/** The noise at many places, in order. Tells which part of the sky is above a value. */
+	private static final double[] SORTED = sample();
 
 	private CloudField() {
 	}
 
 	/** How dense the clouds are in a cell: 0 for clear sky, and up to 1. */
-	public static double density(CloudLayer layer, int cellX, int cellZ, double time, double rain, double thunder) {
-		double x = (cellX + 0.5) * layer.spacing / layer.stretch;
-		double z = (cellZ + 0.5) * layer.spacing;
-		double t = time / LIFETIME;
-		int seed = layer.ordinal() * 7919;
+	public static double density(CloudBand band, int cellX, int cellZ, double time, double threshold) {
+		double x = (cellX + 0.5) * band.spacing / band.stretch;
+		double z = (cellZ + 0.5) * band.spacing;
+		return Math.clamp((shape(band.index * 7919, x, z, time / LIFETIME) - threshold) / softness(band), 0, 1);
+	}
+
+	/** Where clouds are rare, only the peaks of the noise are left of them. This makes whole clouds out of those and not only faint edges. */
+	private static double softness(CloudBand band) {
+		return SOFTNESS * (0.3 + 0.7 * Math.min(1, band.cover(0, 0) / 0.3));
+	}
+
+	/** There is a cloud wherever the noise is above this. */
+	public static double threshold(CloudBand band, double rain, double thunder) {
+		double place = (1 - band.cover(rain, thunder)) * (SORTED.length - 1);
+		int index = (int) place;
+		return lerp(place - index, SORTED[index], SORTED[Math.min(index + 1, SORTED.length - 1)]);
+	}
+
+	/**
+	 * The height of the clouds at a place, from the bottom of their band. It changes so slowly from place to place that a cloud stays
+	 * in one piece, while the next one can be anywhere.
+	 */
+	public static double height(CloudBand band, int cellX, int cellZ, double time) {
+		double x = (cellX + 0.5) * band.spacing / 420;
+		double z = (cellZ + 0.5) * band.spacing / 420;
+		// Noise is mostly close to 0.5, so it is spread out to use the whole band.
+		double spread = (noise(band.index * 7919 + 4, x, z, time / LIFETIME * 0.2) - 0.5) * 1.7 + 0.5;
+		return Math.clamp(spread, 0, 1) * (band.top - band.bottom);
+	}
+
+	private static double shape(int seed, double x, double z, double t) {
 		double shape = 0.5 * noise(seed, x / 170, z / 170, t * 0.6) + 0.32 * noise(seed + 1, x / 72, z / 72, t) + 0.18 * noise(seed + 2, x / 30, z / 30, t * 1.7);
 		// Some regions have more clouds than others.
 		double region = 0.24 * (noise(seed + 3, x / 1100, z / 1100, t * 0.3) - 0.5);
-		return Math.clamp((shape + region - layer.threshold(rain, thunder)) / SOFTNESS, 0, 1);
+		return shape + region;
+	}
+
+	private static double[] sample() {
+		double[] values = new double[40000];
+		for (int i = 0; i < values.length; i++) {
+			// Far apart, so that there are clouds of every size among them.
+			values[i] = shape(-1, i % 200 * 331.7, i / 200 * 287.3, i % 7 * 13.37);
+		}
+		Arrays.sort(values);
+		return values;
 	}
 
 	/** Smooth value noise between 0 and 1. */

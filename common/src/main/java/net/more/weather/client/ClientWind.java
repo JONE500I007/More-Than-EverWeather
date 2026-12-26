@@ -21,6 +21,12 @@ public final class ClientWind {
 	private static double pivotY;
 	private static double pivotYBefore;
 
+	/** How far storms have carried the clouds beyond the way of calm wind. */
+	private static double stormX;
+	private static double stormZ;
+	private static double stormXBefore;
+	private static double stormZBefore;
+
 	private static Wind windNow = new Wind(1, 0, 0);
 	private static Gusts gustsNow = WindField.gusts(0);
 
@@ -41,10 +47,22 @@ public final class ClientWind {
 		return gustsNow.local(windNow, x, z);
 	}
 
+	/** How far the wind has gone. Clouds follow it, each at the speed of its height. */
+	static Vec3 travelled(long gameTime, float partialTick) {
+		Gusts gusts = WindField.gusts((double) gameTime + partialTick);
+		return new Vec3(gusts.travelledX() + Mth.lerp(partialTick, stormXBefore, stormX), 0, gusts.travelledZ() + Mth.lerp(partialTick, stormZBefore, stormZ));
+	}
+
 	static void tick(ClientLevel level, Vec3 camera) {
 		// Worked out once, because there can be thousands of particles that ask for it.
 		windNow = at(level, 1);
 		gustsNow = WindField.gusts(level.getGameTime());
+
+		double speed = WindField.stormSpeed(windNow, level.getGameTime());
+		stormXBefore = stormX;
+		stormZBefore = stormZ;
+		stormX += windNow.x() * speed;
+		stormZ += windNow.z() * speed;
 
 		// Follows the camera slowly, so rain does not slide sideways each time the player jumps.
 		pivotYBefore = pivotY;

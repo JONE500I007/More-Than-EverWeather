@@ -31,6 +31,7 @@ public class WindClientTest implements FabricClientGameTest {
 		if (!System.getProperty("more-than-everweather.test", "all").matches("all|weather")) {
 			return;
 		}
+		Quiet.mute(context);
 		context.runOnClient(minecraft -> minecraft.options.particles().set(ParticleStatus.ALL));
 
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {

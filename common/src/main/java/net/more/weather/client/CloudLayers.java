@@ -33,12 +33,10 @@ import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryUtil;
 
 import net.more.weather.MoreThanEverWeather;
+import net.more.weather.cloud.CloudBand;
 import net.more.weather.cloud.CloudBoxes;
-import net.more.weather.cloud.CloudLayer;
-import net.more.weather.wind.WindField;
-import net.more.weather.wind.WindField.Gusts;
 
-/** Draws several layers of clouds in place of the one of the game. */
+/** Draws clouds at many heights in place of the one layer of the game. */
 public final class CloudLayers implements AutoCloseable {
 	/** The clouds change shape in steps of this many ticks, which are too small to see. */
 	private static final int STEP = 100;
@@ -64,7 +62,7 @@ public final class CloudLayers implements AutoCloseable {
 	/** Only for comparing the speed with the clouds of the game. */
 	static boolean enabled = true;
 
-	private final Layer[] layers = Arrays.stream(CloudLayer.values()).map(Layer::new).toArray(Layer[]::new);
+	private final Layer[] layers = CloudBand.ALL.stream().map(Layer::new).toArray(Layer[]::new);
 
 	/** The game's own object for clouds, which keeps these. */
 	public interface Holder {
@@ -97,11 +95,11 @@ public final class CloudLayers implements AutoCloseable {
 		if (level == null) {
 			return;
 		}
-		Gusts gusts = WindField.gusts((double) gameTime + partialTick);
+		Vec3 drift = ClientWind.travelled(gameTime, partialTick);
 		int rain = Math.round(level.getRainLevel(partialTick) * WEATHER_STEPS);
 		int thunder = Math.round(level.getThunderLevel(partialTick) * WEATHER_STEPS);
 		for (Layer layer : this.layers) {
-			layer.prepare(color, status == CloudStatus.FAST, height, range * 16, camera, gusts, gameTime, rain, thunder);
+			layer.prepare(color, status == CloudStatus.FAST, height, range * 16, camera, drift, gameTime, rain, thunder);
 		}
 		RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).requestIndexCount(INDICES);
 		// The farthest first, so that nearer clouds are drawn over them.
@@ -128,7 +126,7 @@ public final class CloudLayers implements AutoCloseable {
 	}
 
 	/** The number of boxes of a layer, for tests. */
-	int boxes(CloudLayer type) {
+	int boxes(CloudBand type) {
 		return Arrays.stream(this.layers).filter(layer -> layer.type == type).mapToInt(layer -> layer.boxes).sum();
 	}
 
@@ -148,7 +146,7 @@ public final class CloudLayers implements AutoCloseable {
 	}
 
 	private static final class Layer {
-		private final CloudLayer type;
+		private final CloudBand type;
 		private final Vector3f offset = new Vector3f();
 		private final Vector4f color = new Vector4f();
 
@@ -159,21 +157,21 @@ public final class CloudLayers implements AutoCloseable {
 		private @Nullable Shape nextShape;
 		private @Nullable CompletableFuture<Boxes> next;
 
-		private Layer(CloudLayer type) {
+		private Layer(CloudBand type) {
 			this.type = type;
 		}
 
-		private void prepare(int color, boolean flat, float height, int range, Vec3 camera, Gusts gusts, long gameTime, int rain, int thunder) {
+		private void prepare(int color, boolean flat, float height, int range, Vec3 camera, Vec3 drift, long gameTime, int rain, int thunder) {
 			ARGB.vector4fFromARGB32(color).get(this.color);
 			float light = Mth.lerp((float) thunder / WEATHER_STEPS, 1, STORM_LIGHT);
 			this.color.mul(light, light, light, 1);
 			// The position in the pattern of the clouds, which moves with the wind.
-			double x = camera.x - gusts.travelledX() * this.type.drift;
-			double z = camera.z - gusts.travelledZ() * this.type.drift;
-			double bottom = (double) height + this.type.height - camera.y;
-			boolean below = bottom + this.type.thickest() / 2 > 0;
+			double x = camera.x - drift.x * this.type.drift;
+			double z = camera.z - drift.z * this.type.drift;
+			double bottom = (double) height + this.type.bottom - camera.y;
+			boolean below = bottom + (this.type.top - this.type.bottom + this.type.thickest()) / 2 > 0;
 			// Not all layers in the same frame.
-			long step = (gameTime + this.type.ordinal() * (STEP / 3)) / STEP;
+			long step = (gameTime + this.type.index * (STEP / CloudBand.ALL.size())) / STEP;
 			Shape wanted = new Shape(Mth.floor(x / this.type.spacing), Mth.floor(z / this.type.spacing), Mth.ceil((float) range / this.type.spacing), step, rain, thunder, below, flat);
 
 			if (this.next != null && this.next.isDone()) {
@@ -234,7 +232,7 @@ public final class CloudLayers implements AutoCloseable {
 
 		private ByteBuffer buffer = MemoryUtil.memAlloc(1 << 16);
 
-		private static Boxes build(CloudLayer type, Shape shape) {
+		private static Boxes build(CloudBand type, Shape shape) {
 			Boxes boxes = new Boxes();
 			try {
 				CloudBoxes.build(type, shape.cellX, shape.cellZ, shape.radius, (double) shape.step * STEP, (double) shape.rain / WEATHER_STEPS,
