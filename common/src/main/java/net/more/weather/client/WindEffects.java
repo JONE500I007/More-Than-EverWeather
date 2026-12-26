@@ -44,6 +44,7 @@ public final class WindEffects {
 		Minecraft minecraft = Minecraft.getInstance();
 		Vec3 camera = minecraft.gameRenderer.mainCamera().position();
 		ClientWind.tick(level, camera);
+		WeatherFog.tick(level, minecraft.gameRenderer.mainCamera());
 
 		ParticleStatus status = minecraft.options.particles().get();
 		if (status == ParticleStatus.MINIMAL || !level.canHaveWeather()) {

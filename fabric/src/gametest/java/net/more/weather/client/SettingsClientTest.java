@@ -28,7 +28,7 @@ import net.more.weather.client.Settings.Setting;
 
 /** Uses the settings screen like a player, and looks at what the settings do in a storm. */
 public class SettingsClientTest implements FabricClientGameTest {
-	private static final String[] PAGES = {"general", "wind", "rain", "snow", "dust", "clouds", "plants"};
+	private static final String[] PAGES = {"general", "wind", "rain", "snow", "dust", "clouds", "fog", "plants"};
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -167,7 +167,7 @@ public class SettingsClientTest implements FabricClientGameTest {
 		// Everything as far up as it goes.
 		context.runOnClient(minecraft -> {
 			Settings.choose(Preset.ULTRA);
-			for (Setting<Integer> setting : List.of(Settings.DISTANCE_BOOST, Settings.WIND_LINES, Settings.SPLASHES, Settings.SPLASH_DISTANCE, Settings.SNOWFLAKES, Settings.SNOWFLAKE_DISTANCE,
+			for (Setting<Integer> setting : List.of(Settings.DISTANCE_BOOST, Settings.STORM_PARTICLES, Settings.WIND_LINES, Settings.SPLASHES, Settings.SPLASH_DISTANCE, Settings.SNOWFLAKES, Settings.SNOWFLAKE_DISTANCE,
 					Settings.SNOWFLAKE_TIME, Settings.DUST_AMOUNT, Settings.DUST_DISTANCE, Settings.DUST_SIZE, Settings.CLOUD_AMOUNT, Settings.CLOUD_THICKNESS, Settings.CLOUD_OPACITY, Settings.CLOUD_SPEED,
 					Settings.CLOUD_HEIGHT, Settings.PLANT_SWAY, Settings.LEAF_SWAY)) {
 				setting.option().set(setting.fix().apply(Integer.MAX_VALUE / 2));

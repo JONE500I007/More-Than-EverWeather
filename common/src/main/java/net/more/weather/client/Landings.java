@@ -54,7 +54,7 @@ public final class Landings {
 		if (rain <= 0.2F) {
 			return;
 		}
-		amount *= ClientSky.falling();
+		amount *= ClientSky.landing();
 		double splashes = Settings.factor(Settings.SPLASHES) * Settings.factor(Settings.RAIN_AMOUNT);
 		double flakes = Settings.factor(Settings.SNOWFLAKES) * Settings.factor(Settings.SNOW_AMOUNT);
 		// What falls at a place is only known later, so there are enough drops for both and some of them are left out then.
@@ -65,6 +65,8 @@ public final class Landings {
 		amount *= most;
 		Shares shares = new Shares(splashes / most, flakes / most, Settings.SPLASH_DISTANCE.get(), Settings.SNOWFLAKE_DISTANCE.get());
 		double farthest = Math.max(splashes > 0 ? shares.rainDistance : 0, flakes > 0 ? shares.snowDistance : 0);
+		// Nothing can be seen behind the fog.
+		farthest = Math.min(farthest, WeatherFog.end());
 
 		Minecraft minecraft = Minecraft.getInstance();
 		RandomSource random = level.getRandom();

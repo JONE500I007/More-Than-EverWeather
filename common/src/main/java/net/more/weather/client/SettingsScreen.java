@@ -57,7 +57,7 @@ public final class SettingsScreen extends OptionsSubScreen {
 				page.list.applyUnsavedChanges();
 			}
 		});
-		this.pages = List.of(this.general(), this.wind(), this.rain(), this.snow(), this.dust(), this.clouds(), this.plants());
+		this.pages = List.of(this.general(), this.wind(), this.rain(), this.snow(), this.dust(), this.clouds(), this.fog(), this.plants());
 		MenuTabBar.Builder tabs = MenuTabBar.builder(this.tabManager, this.width);
 		for (Page page : this.pages) {
 			tabs.addTab(Component.translatable(Settings.KEY + "page." + page.name), page);
@@ -151,7 +151,7 @@ public final class SettingsScreen extends OptionsSubScreen {
 						(caption, value) -> Settings.percentLabel(caption, (int) Math.round(value * 100))),
 				page.game("weather_distance", this.options.weatherRadius(), 10, Impact.MEDIUM,
 						(caption, value) -> Options.genericValueLabel(caption, Component.translatable("options.blocks", value))),
-				page.own(Settings.DISTANCE_BOOST));
+				page.own(Settings.DISTANCE_BOOST), page.own(Settings.STORM_PARTICLES));
 		return page;
 	}
 
@@ -199,6 +199,15 @@ public final class SettingsScreen extends OptionsSubScreen {
 		page.header("clouds");
 		page.add(page.own(Settings.NEW_CLOUDS), page.own(Settings.CLOUD_DETAIL), page.own(Settings.CLOUD_AMOUNT), page.own(Settings.CLOUD_THICKNESS),
 				page.own(Settings.CLOUD_OPACITY), page.own(Settings.CLOUD_SPEED), page.own(Settings.CLOUD_HEIGHT), page.own(Settings.LOW_CLOUDS), page.own(Settings.HIGH_CLOUDS));
+		return page;
+	}
+
+	private Page fog() {
+		Page page = new Page("fog");
+		page.header("fog");
+		page.add(page.own(Settings.STORM_FOG), page.own(Settings.FOG_DISTANCE));
+		page.header("fog_shared");
+		page.add(page.game("improved_fog", this.options.improvedFog(), true, Impact.LOW, OptionInstance.BOOLEAN_TO_STRING));
 		return page;
 	}
 

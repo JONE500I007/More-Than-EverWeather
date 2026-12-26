@@ -6,6 +6,7 @@ import net.minecraft.util.Mth;
 
 import org.jspecify.annotations.Nullable;
 
+import net.more.weather.sky.Severity;
 import net.more.weather.sky.SkyKind;
 import net.more.weather.sky.SkyState;
 import net.more.weather.sky.SkyWind;
@@ -30,6 +31,7 @@ public final class ClientSky {
 	private static double strength;
 	private static double directionSet;
 	private static double direction;
+	private static double severity;
 
 	private ClientSky() {
 	}
@@ -73,6 +75,9 @@ public final class ClientSky {
 			direction = directionSet == 0 ? directionTold : direction + Math.clamp(Mth.wrapDegrees(directionTold - direction), -180 * step, 180 * step);
 		}
 		directionSet = approach(directionSet, directionTold >= 0 ? 1 : 0, step);
+
+		// A wind that carries the rain sideways makes a storm of it, also when a command has set it.
+		severity = Severity.at(current.getGameTime(), current.getThunderLevel(1), amount(SkyKind.DRIZZLE), Math.max(amount(SkyKind.STORM), ClientWind.extreme()));
 	}
 
 	private static double approach(double from, double to, double step) {
@@ -92,9 +97,19 @@ public final class ClientSky {
 		return Math.max(amount(SkyKind.STORM), Math.max(strengthSet, directionSet));
 	}
 
+	/** How bad the rain or snow is, from 0 to 1. It does not tell whether there is any. */
+	static double severity() {
+		return severity;
+	}
+
 	/** The part of the drops and snowflakes that fall, from 0 to 1. */
 	public static double falling() {
-		return 1 - 0.85 * amount(SkyKind.DRIZZLE);
+		return Severity.falling(severity);
+	}
+
+	/** The same for those that land. There are more than usual in bad weather. */
+	static double landing() {
+		return Severity.landing(severity, Settings.factor(Settings.STORM_PARTICLES));
 	}
 
 	/** How much the clouds are like those in rain. */

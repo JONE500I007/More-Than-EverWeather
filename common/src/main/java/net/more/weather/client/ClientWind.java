@@ -62,6 +62,11 @@ public final class ClientWind {
 		return Math.max(slope(true, strength, 1.5), slope(false, strength, 1.5));
 	}
 
+	/** The same for the wind of this moment. */
+	static double extreme() {
+		return extremeNow;
+	}
+
 	static double extreme(double strength) {
 		return SkyWind.extreme(strength);
 	}

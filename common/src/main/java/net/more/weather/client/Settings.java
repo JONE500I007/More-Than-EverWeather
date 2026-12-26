@@ -83,6 +83,11 @@ public final class Settings {
 	private static final List<Setting<?>> ALL = new ArrayList<>();
 
 	static final Setting<Integer> DISTANCE_BOOST = percent("distance_boost", 100, 200, 100, Impact.HIGH);
+	static final Setting<Integer> STORM_PARTICLES = percent("storm_particles", 100, 300, 200, Impact.HIGH);
+
+	static final Setting<Integer> STORM_FOG = percent("storm_fog", 0, 100, 100, Impact.NONE);
+	static final Setting<Integer> FOG_DISTANCE = number("fog_distance", 4, 16, 1, 4, Impact.NONE,
+			(caption, value) -> Options.genericValueLabel(caption, Component.translatable("options.chunks", value)));
 
 	static final Setting<Integer> WIND_LINES = percent("wind_lines", 0, 300, 100, Impact.LOW);
 	static final Setting<Integer> WIND_LINE_OPACITY = percent("wind_line_opacity", 10, 100, 80, Impact.NONE);
@@ -148,6 +153,7 @@ public final class Settings {
 			new Choice<>(Options::cloudRange, List.of(48, 96, 128, 128)),
 			new Choice<>(Options::weatherRadius, List.of(5, 8, 10, 10)),
 			choice(DISTANCE_BOOST, 100, 100, 150),
+			choice(STORM_PARTICLES, 100, 150, 300),
 			choice(WIND_LINES, 50, 100, 150),
 			choice(RAIN_AMOUNT, 70, 100, 100),
 			choice(SPLASHES, 30, 60, 200),

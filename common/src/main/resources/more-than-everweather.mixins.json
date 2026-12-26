@@ -11,6 +11,7 @@
 		"sky.WeatherCommandMixin"
 	],
 	"client": [
+		"client.AtmosphericFogEnvironmentMixin",
 		"client.BindGroupLayoutsMixin",
 		"client.ChunkSectionsToRenderMixin",
 		"client.ClientLevelMixin",
