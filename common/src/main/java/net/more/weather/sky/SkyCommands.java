@@ -18,7 +18,7 @@ import net.minecraft.util.valueproviders.IntProvider;
 
 import net.more.weather.wind.WindField.Wind;
 
-/** Adds more kinds of weather to {@code /weather}, and {@code /wind}. */
+/** Adds more kinds of weather to {@code /weather}, and the commands {@code /wind} and {@code /sky}. */
 public final class SkyCommands {
 	/** In steps of 45 degrees, in the way that {@link SkyState#direction} counts. */
 	private static final List<String> DIRECTIONS = List.of("east", "southeast", "south", "southwest", "west", "northwest", "north", "northeast");
@@ -38,6 +38,7 @@ public final class SkyCommands {
 			}
 		}
 		dispatcher.register(weather);
+		registerSky(dispatcher);
 
 		LiteralArgumentBuilder<CommandSourceStack> direction = Commands.literal("direction").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS));
 		for (int i = 0; i < DIRECTIONS.size(); i++) {
@@ -59,6 +60,73 @@ public final class SkyCommands {
 							context.getSource().sendSuccess(() -> text("commands.more-than-everweather.wind.auto", "The wind follows the weather again"), true);
 							return 1;
 						})));
+	}
+
+	/** How much rain, wind and clouds there are, all in percent. */
+	private static void registerSky(CommandDispatcher<CommandSourceStack> dispatcher) {
+		dispatcher.register(Commands.literal("sky")
+				.executes(context -> tellSky(context.getSource()))
+				.then(dial("rain", SkyCommands::setRain))
+				.then(dial("wind", (source, amount) -> SkyState.of(source.getServer()).setWind(source.getServer(), amount, SkyState.of(source.getServer()).direction())))
+				.then(dial("clouds", (source, amount) -> SkyState.of(source.getServer()).setClouds(source.getServer(), amount)))
+				.then(Commands.literal("auto").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)).executes(context -> {
+					MinecraftServer server = context.getSource().getServer();
+					SkyState state = SkyState.of(server);
+					state.setRain(server, SkyWind.AUTO);
+					state.setWind(server, SkyWind.AUTO, SkyWind.AUTO);
+					state.setClouds(server, SkyWind.AUTO);
+					context.getSource().sendSuccess(() -> text("commands.more-than-everweather.sky.auto", "Rain, wind and clouds change by themselves again"), true);
+					return 1;
+				})));
+	}
+
+	private interface Setter {
+		void set(CommandSourceStack source, float amount);
+	}
+
+	private static LiteralArgumentBuilder<CommandSourceStack> dial(String name, Setter setter) {
+		return Commands.literal(name).requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+				.then(Commands.literal("auto").executes(context -> {
+					setter.set(context.getSource(), SkyWind.AUTO);
+					context.getSource().sendSuccess(() -> text("commands.more-than-everweather.sky." + name + ".auto", "The " + name + " changes by itself again"), true);
+					return 1;
+				}))
+				.then(Commands.argument("percent", FloatArgument.floatArg(0, 100)).executes(context -> {
+					float percent = FloatArgument.getFloat(context, "percent");
+					setter.set(context.getSource(), percent / 100);
+					context.getSource().sendSuccess(() -> text("commands.more-than-everweather.sky." + name + ".set", "Set the " + name + " to %s%%", Math.round(percent)), true);
+					return Math.round(percent);
+				}));
+	}
+
+	/** Rain needs the weather of the game to be rain as well, so that it starts and stops. */
+	private static void setRain(CommandSourceStack source, float amount) {
+		MinecraftServer server = source.getServer();
+		boolean raining = server.overworld().getWeatherData().isRaining();
+		if (amount == 0) {
+			server.setWeatherParameters(ServerLevel.RAIN_DELAY.sample(source.getLevel().getRandom()), 0, false, false);
+			// It would stay dry in the next rain too.
+			SkyState.of(server).setRain(server, SkyWind.AUTO);
+			return;
+		}
+		if (amount > 0 && !raining) {
+			server.setWeatherParameters(0, ServerLevel.RAIN_DURATION.sample(source.getLevel().getRandom()), true, false);
+		}
+		SkyState.of(server).setRain(server, amount);
+	}
+
+	private static int tellSky(CommandSourceStack source) {
+		ServerLevel level = source.getServer().overworld();
+		SkyState state = SkyState.of(source.getServer());
+		double rainLevel = level.getRainLevel(1);
+		double thunder = level.getThunderLevel(1);
+		long rain = Math.round(rainLevel * Forecast.rain(level.getGameTime(), thunder, state.influence()) * 100);
+		long clouds = Math.round(Forecast.clouds(level.getGameTime(), rainLevel, thunder, state.influence()) * 100);
+		source.sendSuccess(() -> text("commands.more-than-everweather.sky.query", "Rain: %s%%, wind: %s%%, clouds: %s%%", rain, Math.round(wind(source).strength() * 100), clouds), false);
+		if (state.rain() >= 0 || state.strength() >= 0 || state.clouds() >= 0) {
+			source.sendSuccess(() -> text("commands.more-than-everweather.sky.fixed", "Some of it was set by a command. /sky auto lets everything change by itself again"), false);
+		}
+		return (int) rain;
 	}
 
 	private static int setWeather(CommandSourceStack source, SkyKind kind, int duration) {

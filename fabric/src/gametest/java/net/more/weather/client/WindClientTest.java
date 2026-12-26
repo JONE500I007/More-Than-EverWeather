@@ -63,6 +63,8 @@ public class WindClientTest implements FabricClientGameTest {
 				context.takeScreenshot("rain-pitch-" + pitch);
 			}
 			server.runCommand("weather thunder");
+			// The wind of a thunderstorm is not always strong enough for everything that is tested from here on.
+			server.runCommand("sky wind 80");
 			context.waitTicks(130);
 			look(server, 0, 0);
 			context.waitTicks(3);
@@ -210,6 +212,10 @@ public class WindClientTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			for (SplashParticle splash : particles(context, SplashParticle.class)) {
 				Vec3 at = center(splash);
+				if (splash.face().y > 0) {
+					Wind wind = context.computeOnClient(minecraft -> ClientWind.at(minecraft.level, 1));
+					check(splash.lean().x * wind.x() + splash.lean().z * wind.z() > 0.1, "splashes should lean the way the rain goes");
+				}
 				if (at.x > -6 && at.x < 7 && at.y > -59.9 && at.y < -55.1) {
 					onWall |= splash.face().z < 0;
 					check(!(splash.face().z > 0 && Math.abs(at.z + 7) < 0.1), "the side of the wall away from the wind should stay dry");

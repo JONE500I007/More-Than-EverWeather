@@ -5,12 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-import net.more.weather.sky.SkyWind.Influence;
+import net.more.weather.sky.Climate.Draw;
+import net.more.weather.sky.Influence.Dial;
 import net.more.weather.wind.WindField.Wind;
 
 class SkyWindTest {
-	private static final Influence STORM = new Influence(0, 1, 0, 0, 0, 0);
-	private static final Influence DRIZZLE = new Influence(1, 0, 0, 0, 0, 0);
+	private static final Influence STORM = new Influence(Draw.NONE, 0, 1, 0, 0, Dial.AUTO, Dial.AUTO, Dial.AUTO, Dial.AUTO);
+	private static final Influence DRIZZLE = new Influence(Draw.NONE, 1, 0, 0, 0, Dial.AUTO, Dial.AUTO, Dial.AUTO, Dial.AUTO);
 
 	@Test
 	void onlyStormsAreExtreme() {
@@ -24,7 +25,7 @@ class SkyWindTest {
 	@Test
 	void commandsSetTheWind() {
 		for (int degrees = 0; degrees < 360; degrees += 45) {
-			Wind wind = SkyWind.at(1234, 1, 1, new Influence(0, 1, 1, 0.25, 1, degrees));
+			Wind wind = SkyWind.at(1234, 1, 1, new Influence(Draw.NONE, 0, 1, 0, 0, Dial.AUTO, Dial.of(0.25F), Dial.AUTO, Dial.of(degrees)));
 			assertEquals(0.25, wind.strength(), 1e-9);
 			assertEquals(Math.cos(Math.toRadians(degrees)), wind.x(), 1e-6);
 			assertEquals(Math.sin(Math.toRadians(degrees)), wind.z(), 1e-6);
@@ -35,7 +36,7 @@ class SkyWindTest {
 	void theWindTurnsTheShortWay() {
 		Wind before = SkyWind.at(0, 0, 0, Influence.NONE);
 		double angle = Math.toDegrees(Math.atan2(before.z(), before.x()));
-		Wind half = SkyWind.at(0, 0, 0, new Influence(0, 0, 0, 0, 0.5, Math.floorMod(Math.round(angle + 90), 360)));
+		Wind half = SkyWind.at(0, 0, 0, new Influence(Draw.NONE, 0, 0, 0, 0, Dial.AUTO, Dial.AUTO, Dial.AUTO, new Dial(0.5, Math.floorMod(Math.round(angle + 90), 360))));
 		assertEquals(Math.cos(Math.toRadians(45)), half.x() * before.x() + half.z() * before.z(), 0.02);
 		assertEquals(1, Math.hypot(half.x(), half.z()), 1e-9);
 	}

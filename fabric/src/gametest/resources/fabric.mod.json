@@ -11,6 +11,7 @@
 			"net.more.weather.client.SkyClientTest",
 			"net.more.weather.client.SettingsClientTest",
 			"net.more.weather.client.FogClientTest",
+			"net.more.weather.sky.ClimateClientTest",
 			"net.more.weather.client.PlantSpeedClientTest"
 		]
 	}

@@ -72,6 +72,7 @@ public class PlantSpeedClientTest implements FabricClientGameTest {
 	private static void clouds(ClientGameTestContext context, TestServerContext server) {
 		context.runOnClient(minecraft -> minecraft.options.cloudStatus().set(CloudStatus.FANCY));
 		server.runCommand("weather thunder");
+		server.runCommand("sky wind 75");
 		server.runCommand("tp @p 0.5 130 0.5 0 -30");
 		context.waitTicks(140);
 		for (int round = 0; round < 3; round++) {

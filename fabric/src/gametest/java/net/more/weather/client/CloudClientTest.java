@@ -35,6 +35,10 @@ public class CloudClientTest implements FabricClientGameTest {
 			server.runCommand("gamemode spectator @a");
 			world.getConnection().waitForChunksRender();
 
+			// They change by themselves, so each kind of weather gets its usual amount here.
+			server.runCommand("sky clouds 42");
+			server.runCommand("sky wind 20");
+			context.waitTicks(130);
 			int[] clear = views(context, server, "clear");
 			double calmSpeed = speed(context);
 			server.runCommand("time set 12600");
@@ -65,9 +69,12 @@ public class CloudClientTest implements FabricClientGameTest {
 			}
 
 			server.runCommand("weather rain");
+			server.runCommand("sky clouds 89");
 			context.waitTicks(130);
 			int[] rain = views(context, server, "rain");
 			server.runCommand("weather thunder");
+			server.runCommand("sky clouds 100");
+			server.runCommand("sky wind 80");
 			context.waitTicks(130);
 			int[] storm = views(context, server, "storm");
 			double stormSpeed = speed(context);
@@ -76,7 +83,7 @@ public class CloudClientTest implements FabricClientGameTest {
 			for (CloudBand layer : CloudBand.ALL) {
 				int i = layer.index;
 				MoreThanEverWeather.LOGGER.info("Boxes of {}: {} clear, {} rain, {} storm", layer, clear[i], rain[i], storm[i]);
-								check(storm[i] >= rain[i] && rain[i] >= clear[i], layer + " should have more clouds in rain and the most in a storm");
+				check(storm[i] >= rain[i] && rain[i] >= clear[i], layer + " should have more clouds in rain and the most in a storm");
 			}
 
 			server.runCommand("execute in minecraft:the_nether run tp @a 0 90 0");

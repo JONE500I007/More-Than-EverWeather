@@ -103,6 +103,8 @@ public class FogClientTest implements FabricClientGameTest {
 		int landedBefore = -1;
 		for (String kind : kinds) {
 			server.runCommand("weather " + kind);
+			// How heavy it is changes by itself, so the usual amounts are set here.
+			server.runCommand("sky rain " + (kind.equals("rain") ? "50" : kind.equals("thunder") ? "80" : "auto"));
 			context.waitTicks(220);
 			context.takeScreenshot("fog-" + name + "-" + kind);
 			FogData fog = fog(context);

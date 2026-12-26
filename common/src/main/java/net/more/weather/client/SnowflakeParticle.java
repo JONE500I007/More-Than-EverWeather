@@ -67,7 +67,7 @@ final class SnowflakeParticle extends WindParticle {
 		if (this.age == this.fallTicks && !this.onWater && this.random.nextInt(3) == 0) {
 			List<TextureAtlasSprite> poof = WindSprites.SNOW_POOF.get();
 			if (!poof.isEmpty()) {
-				SplashParticle splash = new SplashParticle(this.level, this.end, this.face, false, poof);
+				SplashParticle splash = new SplashParticle(this.level, this.end, this.face, Vec3.ZERO, false, poof);
 				splash.scaleTo(0.25F);
 				Minecraft.getInstance().particleEngine.add(splash);
 			}

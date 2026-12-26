@@ -2,6 +2,7 @@ package net.more.weather.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -212,8 +213,16 @@ public final class Precipitation {
 
 		/** The texture is 4 blocks high, measured along the way of the drops and not upright. */
 		private float vAt(double y) {
-			return (float) (-(y % 64 + (y - this.pivot) * (this.textureLength - 1)) * 0.25 + this.v);
+			// Kept small by leaving out whole repeats of the texture. It has to be the same number for both ends of a strip: with the rest
+			// of each height, a strip across Y 64 had its texture upside down, and the rain rose.
+			double start = 64 * Math.floor(this.cameraY / 64);
+			return (float) (-(y - start + (y - this.pivot) * (this.textureLength - 1)) * 0.25 + this.v);
 		}
+	}
+
+	/** Whether the texture goes the right way in all strips, for tests. */
+	boolean allFall() {
+		return Stream.concat(this.rain.stream(), this.snow.stream()).allMatch(strip -> strip.vTop < strip.vBottom && strip.vBottom - strip.vTop <= (strip.top.distance(strip.bottom) + 0.1) * 0.25);
 	}
 
 	/** Writes the strips that were collected last. */

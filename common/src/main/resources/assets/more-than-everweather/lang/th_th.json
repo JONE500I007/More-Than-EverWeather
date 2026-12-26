@@ -14,5 +14,14 @@
 	"more-than-everweather.direction.west": "ทิศตะวันตก",
 	"more-than-everweather.direction.northwest": "ทิศตะวันตกเฉียงเหนือ",
 	"more-than-everweather.direction.north": "ทิศเหนือ",
-	"more-than-everweather.direction.northeast": "ทิศตะวันออกเฉียงเหนือ"
+	"more-than-everweather.direction.northeast": "ทิศตะวันออกเฉียงเหนือ",
+	"commands.more-than-everweather.sky.query": "ฝน: %s%% ลม: %s%% เมฆ: %s%%",
+	"commands.more-than-everweather.sky.fixed": "บางค่าถูกตั้งด้วยคำสั่ง ใช้ /sky auto เพื่อให้ทุกอย่างเปลี่ยนเองอีกครั้ง",
+	"commands.more-than-everweather.sky.auto": "ฝน ลม และเมฆเปลี่ยนเองอีกครั้ง",
+	"commands.more-than-everweather.sky.rain.set": "ตั้งฝนเป็น %s%%",
+	"commands.more-than-everweather.sky.rain.auto": "ฝนเปลี่ยนเองอีกครั้ง",
+	"commands.more-than-everweather.sky.wind.set": "ตั้งลมเป็น %s%%",
+	"commands.more-than-everweather.sky.wind.auto": "ลมเปลี่ยนเองอีกครั้ง",
+	"commands.more-than-everweather.sky.clouds.set": "ตั้งเมฆเป็น %s%%",
+	"commands.more-than-everweather.sky.clouds.auto": "เมฆเปลี่ยนเองอีกครั้ง"
 }

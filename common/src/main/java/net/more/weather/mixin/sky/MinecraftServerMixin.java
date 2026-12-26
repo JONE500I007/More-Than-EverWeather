@@ -17,5 +17,6 @@ abstract class MinecraftServerMixin {
 	private void moreThanEverWeather$endSpecialWeather(int clearTime, int rainTime, boolean raining, boolean thundering, CallbackInfo info) {
 		MinecraftServer server = (MinecraftServer) (Object) this;
 		SkyState.of(server).setKind(server, SkyKind.NORMAL);
+		SkyState.of(server).weatherWasSet();
 	}
 }

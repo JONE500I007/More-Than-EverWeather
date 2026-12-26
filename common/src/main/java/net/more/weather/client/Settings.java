@@ -198,8 +198,9 @@ public final class Settings {
 		return setting.get() / 100.0;
 	}
 
-	static CloudLook cloudLook() {
-		return new CloudLook(factor(CLOUD_AMOUNT), factor(CLOUD_THICKNESS), factor(CLOUD_OPACITY), CLOUD_DETAIL.get().ordinal());
+	/** @param amount part of the usual clouds that the weather has */
+	static CloudLook cloudLook(double amount) {
+		return new CloudLook(amount * factor(CLOUD_AMOUNT), factor(CLOUD_THICKNESS), factor(CLOUD_OPACITY), CLOUD_DETAIL.get().ordinal());
 	}
 
 	private static Setting<Integer> percent(String name, int min, int max, int usual, Impact impact) {

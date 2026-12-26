@@ -67,6 +67,7 @@ public class PlantClientTest implements FabricClientGameTest {
 			context.waitTicks(20);
 			int calm = moving(context, "calm");
 			server.runCommand("weather thunder");
+			server.runCommand("sky wind 75");
 			context.waitTicks(150);
 			check(context.computeOnClient(minecraft -> minecraft.level.getPrecipitationAt(new BlockPos(0, -60, 6))) == Biome.Precipitation.NONE,
 					"rain would count as movement");

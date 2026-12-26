@@ -56,8 +56,7 @@ public final class WindEffects {
 		Wind wind = ClientWind.at(level, 1);
 		Landings.tick(level, camera, wind, amount);
 
-		// About one line every ten seconds in a light breeze, and three a second in a thunderstorm.
-		if (random.nextDouble() < amount * Settings.factor(Settings.WIND_LINES) * 0.15 * wind.strength() * wind.strength()) {
+		for (int lines = (int) (amount * Settings.factor(Settings.WIND_LINES) * linesPerTick(wind.strength()) + random.nextDouble()); lines > 0; lines--) {
 			BlockPos ground = randomGround(level, camera, Settings.WIND_LINE_DISTANCE.get(), random);
 			if (ground != null) {
 				addStreak(level, random.nextInt(wind.strength() > 0.45 ? STREAKS.length : CALM_STREAKS), ground.getX() + random.nextDouble(), ground.getY() + 1.5 + random.nextDouble() * 6,
@@ -75,6 +74,11 @@ public final class WindEffects {
 				}
 			}
 		}
+	}
+
+	/** About one line in ten seconds in a light breeze, two a second when it is windy and fourteen a second in a storm. */
+	static double linesPerTick(double strength) {
+		return strength * strength * (0.12 + 0.6 * strength);
 	}
 
 	/** The air above a random piece of ground under the open sky near the camera, or null if the ground is too high or too low. */

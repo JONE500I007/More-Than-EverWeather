@@ -17,13 +17,25 @@ import org.joml.Vector3f;
 
 /** Where a raindrop hits: a ring lying on water, or a splash standing out from the surface that turns only around it. */
 final class SplashParticle extends WindParticle {
+	/** The most that a splash leans over, as sideways blocks per block away from the surface. */
+	private static final double MAX_LEAN = 1.2;
+
 	private final Vector3f away;
+	/** Where the splash stands up to. */
+	private final Vector3f lean;
 	private final boolean flat;
 	private final int light;
 
-	SplashParticle(ClientLevel level, Vec3 hit, Direction face, boolean flat, List<TextureAtlasSprite> frames) {
+	/** @param fall the way of the drop. The splash leans over by the same angle, and on in that direction. */
+	SplashParticle(ClientLevel level, Vec3 hit, Direction face, Vec3 fall, boolean flat, List<TextureAtlasSprite> frames) {
 		super(level, hit.x, hit.y, hit.z, frames, flat ? 10 : frames.size() * 3 / 2);
 		this.away = new Vector3f(face.getStepX(), face.getStepY(), face.getStepZ());
+		this.lean = new Vector3f(this.away);
+		double into = -fall.dot(face.getUnitVec3());
+		Vec3 along = fall.add(face.getUnitVec3().scale(into));
+		if (into > 0.001 && along.lengthSqr() > 0.0001) {
+			this.lean.add(along.scale(Math.min(1 / into, MAX_LEAN / along.length())).toVector3f()).normalize();
+		}
 		this.flat = flat;
 		this.quadSize = flat ? 0.3F + this.random.nextFloat() * 0.15F : 0.35F + this.random.nextFloat() * 0.15F;
 		// The light in front of the surface, not inside the block.
@@ -32,6 +44,10 @@ final class SplashParticle extends WindParticle {
 
 	void enlarge(float factor) {
 		this.quadSize *= factor;
+	}
+
+	Vector3f lean() {
+		return this.lean;
 	}
 
 	Vector3f face() {
@@ -66,7 +82,7 @@ final class SplashParticle extends WindParticle {
 			right = new Vector3f(1, 0, 0);
 			up = normal.cross(right, new Vector3f());
 		} else {
-			up = new Vector3f(this.away);
+			up = new Vector3f(this.lean);
 			right = center.cross(up, new Vector3f());
 			if (right.lengthSquared() < 1.0E-4F) {
 				return;

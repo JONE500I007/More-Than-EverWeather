@@ -146,5 +146,14 @@
 	"options.more-than-everweather.fog_distance": "Storm View",
 	"options.more-than-everweather.fog_distance.tooltip": "How far you can see in the worst storm. Everything farther away disappears in the fog. In normal rain you always see much farther.",
 	"options.more-than-everweather.improved_fog": "Improved Fog",
-	"options.more-than-everweather.improved_fog.tooltip": "Blends land that is far away into the sky behind it.\n\nSame as Improved Fog in Video Settings."
+	"options.more-than-everweather.improved_fog.tooltip": "Blends land that is far away into the sky behind it.\n\nSame as Improved Fog in Video Settings.",
+	"commands.more-than-everweather.sky.query": "Rain: %s%%, wind: %s%%, clouds: %s%%",
+	"commands.more-than-everweather.sky.fixed": "Some of it was set by a command. /sky auto lets everything change by itself again",
+	"commands.more-than-everweather.sky.auto": "Rain, wind and clouds change by themselves again",
+	"commands.more-than-everweather.sky.rain.set": "Set the rain to %s%%",
+	"commands.more-than-everweather.sky.rain.auto": "The rain changes by itself again",
+	"commands.more-than-everweather.sky.wind.set": "Set the wind to %s%%",
+	"commands.more-than-everweather.sky.wind.auto": "The wind changes by itself again",
+	"commands.more-than-everweather.sky.clouds.set": "Set the clouds to %s%%",
+	"commands.more-than-everweather.sky.clouds.auto": "The clouds change by themselves again"
 }

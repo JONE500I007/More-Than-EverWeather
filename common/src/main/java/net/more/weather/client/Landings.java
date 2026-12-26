@@ -153,7 +153,7 @@ public final class Landings {
 		if (!onBody && (!onFluid || Settings.RIPPLES.get())) {
 			List<TextureAtlasSprite> frames = (onFluid ? WindSprites.RAIN_RIPPLE : splash(level, random)).get();
 			if (!frames.isEmpty()) {
-				SplashParticle splash = new SplashParticle(level, hit, face, onFluid, frames);
+				SplashParticle splash = new SplashParticle(level, hit, face, fall, onFluid, frames);
 				// A little larger in the distance, where it would be only a few pixels.
 				splash.enlarge((float) Mth.lerp(distance / FAR_RADIUS, 1, 1.8));
 				Minecraft.getInstance().particleEngine.add(splash);

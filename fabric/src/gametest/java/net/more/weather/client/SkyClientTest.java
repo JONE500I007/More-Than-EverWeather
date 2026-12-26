@@ -54,6 +54,7 @@ public class SkyClientTest implements FabricClientGameTest {
 			biome(server, "minecraft:plains");
 
 			wind(context, server);
+			dials(context, server);
 
 			// The commands of the game end special weather.
 			server.runCommand("weather storm");
@@ -131,7 +132,63 @@ public class SkyClientTest implements FabricClientGameTest {
 		server.runCommand("wind auto");
 		context.waitTicks(200);
 		double strength = context.computeOnClient(minecraft -> ClientWind.at(minecraft.level, 1)).strength();
-		check(strength > 0.05 && strength < 0.55, "/wind auto should bring the calm wind back, but it is " + strength);
+		float drawn = server.computeOnServer(minecraft -> SkyState.of(minecraft).draw().wind());
+		check(Math.abs(strength - drawn) < 0.05, "/wind auto should bring back the wind that was drawn, " + drawn + ", but it is " + strength);
+	}
+
+	/** Rain, wind and clouds that are set apart from each other. */
+	private static void dials(ClientGameTestContext context, TestServerContext server) {
+		for (int[] amounts : new int[][] {{10, 75, 80}, {75, 5, 90}, {40, 40, 30}}) {
+			server.runCommand("sky rain " + amounts[0]);
+			server.runCommand("sky wind " + amounts[1]);
+			server.runCommand("sky clouds " + amounts[2]);
+			context.waitTicks(220);
+			context.takeScreenshot("sky-dials-rain-" + amounts[0] + "-wind-" + amounts[1] + "-clouds-" + amounts[2]);
+			double[] seen = context.computeOnClient(minecraft -> new double[] {ClientSky.severity(), ClientWind.at(minecraft.level, 1).strength(), ClientSky.clouds(), minecraft.level.getRainLevel(1)});
+			for (int i = 0; i < 3; i++) {
+				check(Math.abs(seen[i] - amounts[i] / 100.0) < 0.01, "/sky should set each of them, but number " + i + " is " + seen[i]);
+			}
+			check(seen[3] == 1, "setting the rain should start it");
+		}
+
+		// Seen from the side, a splash leans over as far as the rain.
+		server.runCommand("sky rain 100");
+		server.runCommand("sky wind 80");
+		server.runCommand("wind direction west");
+		context.waitTicks(200);
+		server.runCommand("tp @p 0.5 -58.6 8.5 0 25");
+		context.waitTicks(10);
+		context.takeScreenshot("sky-splashes-leaning");
+		for (int height : new int[] {-64, -57, -1, 3, 58, 62, 64, 66, 70, 127, 200}) {
+			server.runCommand("tp @p 0.5 " + height + " 0.5 0 -5");
+			context.waitTicks(3);
+			check(falls(context), "rain should fall at Y " + height);
+			if (height == 62) {
+				context.takeScreenshot("sky-rain-at-62");
+			}
+		}
+		server.runCommand("weather storm");
+		server.runCommand("sky auto");
+		context.waitTicks(150);
+		check(falls(context), "rain should fall in a storm at Y 200");
+		server.runCommand("tp @p 0.5 63 0.5 0 -5");
+		context.waitTicks(3);
+		check(falls(context), "rain should fall in a storm at Y 63");
+		server.runCommand("sky rain 0");
+		context.waitTicks(120);
+		check(context.computeOnClient(minecraft -> minecraft.level.getRainLevel(1)) == 0, "no rain should end it");
+		server.runCommand("tp @p 0.5 -56.5 -4 0 8");
+		context.waitTicks(20);
+	}
+
+	private static boolean falls(ClientGameTestContext context) {
+		return context.computeOnClient(minecraft -> {
+			Precipitation precipitation = new Precipitation();
+			WeatherRenderState state = new WeatherRenderState();
+			precipitation.extract(minecraft.level, 1, minecraft.gameRenderer.mainCamera().position(), state);
+			check(!state.rainColumns.isEmpty(), "there should be rain");
+			return precipitation.allFall();
+		});
 	}
 
 	private static SkyKind kind(TestServerContext server) {
