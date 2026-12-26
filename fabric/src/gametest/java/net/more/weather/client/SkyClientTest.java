@@ -1,5 +1,7 @@
 package net.more.weather.client;
 
+import java.util.Set;
+
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
@@ -51,6 +53,7 @@ public class SkyClientTest implements FabricClientGameTest {
 			biome(server, "minecraft:snowy_plains");
 			context.waitTicks(20);
 			kinds(context, server, "snow");
+			snow(context, server);
 			biome(server, "minecraft:plains");
 
 			wind(context, server);
@@ -151,6 +154,27 @@ public class SkyClientTest implements FabricClientGameTest {
 			check(seen[3] == 1, "setting the rain should start it");
 		}
 
+		// In light rain, drops must not fall in the same few places all the time.
+		server.runCommand("sky wind 5");
+		for (String kind : new String[] {"minecraft:plains", "minecraft:snowy_plains"}) {
+			biome(server, kind);
+			server.runCommand("sky rain 15");
+			context.waitTicks(200);
+			Set<String> before = places(context);
+			server.runCommand("tp @p 0.5 -58 -4 0 -60");
+			context.waitTicks(40);
+			context.takeScreenshot("sky-light-up-" + kind.substring(10));
+			server.runCommand("tp @p 0.5 -56.5 -4 0 8");
+			context.waitTicks(kind.contains("snow") ? 500 : 20);
+			Set<String> after = places(context);
+			int many = after.size();
+			after.retainAll(before);
+			MoreThanEverWeather.LOGGER.info("Light rain in {}: {} places, {} of them the same as before", kind, many, after.size());
+			// Whole columns would be only about 50 places. Snow takes minutes to fall past the player, so more of it is still there.
+			check(many > 300 && after.size() < many * (kind.contains("snow") ? 0.85 : 0.33), "drops should fall somewhere else after a while");
+		}
+		biome(server, "minecraft:plains");
+
 		// Seen from the side, a splash leans over as far as the rain.
 		server.runCommand("sky rain 100");
 		server.runCommand("sky wind 80");
@@ -179,6 +203,35 @@ public class SkyClientTest implements FabricClientGameTest {
 		check(context.computeOnClient(minecraft -> minecraft.level.getRainLevel(1)) == 0, "no rain should end it");
 		server.runCommand("tp @p 0.5 -56.5 -4 0 8");
 		context.waitTicks(20);
+	}
+
+	/** Snow is another name for the amount of rain. */
+	private static void snow(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("weather clear");
+		server.runCommand("sky wind 10");
+		context.waitTicks(120);
+		for (int percent : new int[] {10, 50, 100}) {
+			server.runCommand("sky snow " + percent);
+			context.waitTicks(220);
+			context.takeScreenshot("sky-snow-" + percent);
+			double[] seen = context.computeOnClient(minecraft -> new double[] {ClientSky.severity(), minecraft.level.getRainLevel(1)});
+			check(Math.abs(seen[0] - percent / 100.0) < 0.01 && seen[1] == 1, "/sky snow " + percent + " should start that much snow, but it is " + seen[0]);
+		}
+		server.runCommand("sky snow auto");
+		context.waitTicks(3);
+		check(server.computeOnServer(minecraft -> SkyState.of(minecraft).rain()) < 0, "/sky snow auto should let it change by itself again");
+		server.runCommand("sky snow 0");
+		context.waitTicks(120);
+		check(context.computeOnClient(minecraft -> minecraft.level.getRainLevel(1)) == 0, "/sky snow 0 should end it");
+		server.runCommand("sky auto");
+	}
+
+	private static Set<String> places(ClientGameTestContext context) {
+		return context.computeOnClient(minecraft -> {
+			Precipitation precipitation = new Precipitation();
+			precipitation.extract(minecraft.level, 1, minecraft.gameRenderer.mainCamera().position(), new WeatherRenderState());
+			return precipitation.places();
+		});
 	}
 
 	private static boolean falls(ClientGameTestContext context) {

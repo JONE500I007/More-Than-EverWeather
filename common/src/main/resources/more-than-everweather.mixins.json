@@ -20,6 +20,8 @@
 		"client.EnvironmentAttributeSystemMixin",
 		"client.GlobalSettingsUniformMixin",
 		"client.OptionsScreenMixin",
+		"client.ParticleAccessor",
+		"client.ParticleEngineMixin",
 		"client.SectionBufferBuilderMixin",
 		"client.SectionCompilerMixin",
 		"client.ShaderConfigsMixin",

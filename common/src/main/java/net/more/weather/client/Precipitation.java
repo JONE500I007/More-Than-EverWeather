@@ -2,6 +2,9 @@ package net.more.weather.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -37,6 +40,11 @@ public final class Precipitation {
 
 	/** Snowflakes in a blizzard are drawn out into streaks along their way, or one could not see how fast they are. */
 	private static final double STREAKS = 2.6;
+
+	/** Pieces for each repeat of the texture, which is 4 blocks high. */
+	private static final int PIECES = 2;
+	/** How far a piece can be from the middle of its column. */
+	private static final double ASIDE = 0.4;
 
 	private final List<Strip> rain = new ArrayList<>();
 	private final List<Strip> snow = new ArrayList<>();
@@ -92,18 +100,13 @@ public final class Precipitation {
 
 				int seed = x * x * 3121 + x * 45238971 ^ z * z * 418711 + z * 13761;
 				random.setSeed(seed);
-				// In a drizzle most columns are empty.
-				double place = Mth.frac(seed * 0.61803398875);
-				if (here(Math.max(rainFalling, snowFalling), place) <= 0) {
-					continue;
-				}
 				Biome.Precipitation kind = level.getPrecipitationAt(pos.set(camera.x + Math.clamp(middleX, -radius, radius), cameraY, camera.z + Math.clamp(middleZ, -radius, radius)));
 				if (kind == Biome.Precipitation.NONE) {
 					continue;
 				}
 				boolean snowing = kind == Biome.Precipitation.SNOW;
-				double here = here(snowing ? snowFalling : rainFalling, place);
-				if (here <= 0) {
+				double share = snowing ? snowFalling : rainFalling;
+				if (share <= 0) {
 					continue;
 				}
 				double slope = ClientWind.slope(snowing, wind.strength(), gusts.at(x + 0.5, z + 0.5));
@@ -137,19 +140,21 @@ public final class Precipitation {
 				if (snowing) {
 					double time = (level.getGameTime() & 131071) + partialTick;
 					u = (float) (random.nextDouble() + time * 0.01 * random.nextGaussian() * (1 - ClientWind.extreme(wind.strength())));
-					v = random.nextDouble() + time * random.nextGaussian() * 0.001 - ((level.getGameTime() & 511) + partialTick) / 512;
+					v = random.nextDouble() + time * random.nextGaussian() * 0.001 - time / 512;
 					light = LightCoordsUtil.pack((LightCoordsUtil.block(light) * 3 + 15) / 4, (LightCoordsUtil.sky(light) * 3 + 15) / 4);
 				} else {
 					u = 0;
-					v = -((level.getGameTime() & 131071) + (seed & 0xFF) + partialTick) / 32.0 * (3 + random.nextFloat()) % 32;
+					v = -((level.getGameTime() & 131071) + (seed & 0xFF) + partialTick) / 32.0 * (3 + random.nextFloat());
 				}
 				v -= ClientWind.rush(snowing, partialTick);
 
 				List<Strip> strips = snowing ? this.snow : this.rain;
 				double length = Math.sqrt(1 + slope * slope);
-				Column column = new Column(middleX, middleZ, wind.x() * slope, wind.z() * slope, pivot, camera.y, slope > 0.9, length / (snowing ? 1 + STREAKS * ClientWind.extreme(wind.strength()) : 1), (float) (state.intensity * here * (snowing ? snowAlpha : rainAlpha)),
-						radius, u, v % 1, light);
-				if (slope > 0.9) {
+				Column column = new Column(middleX, middleZ, wind.x() * slope, wind.z() * slope, pivot, camera.y, slope > 0.9, length / (snowing ? 1 + STREAKS * ClientWind.extreme(wind.strength()) : 1), (float) (state.intensity * (snowing ? snowAlpha : rainAlpha)),
+						radius, u, v, light);
+				if (share < 1) {
+					column.pieces(strips, top, bottom, share, seed);
+				} else if (slope > 0.9) {
 					// These end in the air beside the player, so they fade towards their ends.
 					strips.add(column.strip(top, middleY));
 					strips.add(column.strip(middleY, bottom));
@@ -166,7 +171,7 @@ public final class Precipitation {
 		}
 	}
 
-	/** How visible a column is when only some of them fall. They come and go by fading. */
+	/** How visible a piece is when only some of them fall. When the rain changes, they come and go by fading. */
 	private static double here(double falling, double place) {
 		return Math.clamp((falling - place) * 8 + falling, 0, 1);
 	}
@@ -194,9 +199,36 @@ public final class Precipitation {
 
 	private record Column(double x, double z, double slopeX, double slopeZ, double pivot, double cameraY, boolean steep, double textureLength, float alpha, int radius, float u, double v, int light) {
 		private Strip strip(double top, double bottom) {
-			Vector3f high = this.at(top);
-			Vector3f low = this.at(bottom);
-			return new Strip(high, low, this.alphaAt(high), this.alphaAt(low), this.u, this.vAt(top), this.vAt(bottom), this.light);
+			return this.strip(top, bottom, 0, 0, 1);
+		}
+
+		private Strip strip(double top, double bottom, double asideX, double asideZ, double visible) {
+			Vector3f high = this.at(top).add((float) asideX, 0, (float) asideZ);
+			Vector3f low = this.at(bottom).add((float) asideX, 0, (float) asideZ);
+			// Whole repeats make no difference, and floats are only exact enough without them. Both ends have to leave out the same number,
+			// or the texture is upside down and the rain rises.
+			double repeats = Math.floor(this.vAt(top));
+			return new Strip(high, low, this.alphaAt(high) * (float) visible, this.alphaAt(low) * (float) visible, this.u, (float) (this.vAt(top) - repeats),
+					(float) (this.vAt(bottom) - repeats), this.light);
+		}
+
+		/**
+		 * Only a part of the rain, for all but the heaviest. The texture is cut into short pieces that fall with it, and only some of them
+		 * are drawn, each a little to the side. If whole columns were left out instead, drops would always fall in the same few places.
+		 */
+		private void pieces(List<Strip> strips, double top, double bottom, double share, int seed) {
+			int last = Mth.floor(this.vAt(bottom) * PIECES - 0.001);
+			// The nearer to all of it, the closer to the whole columns that are drawn then.
+			double aside = ASIDE * Math.min(1, (1 - share) * 4);
+			for (int piece = Mth.floor(this.vAt(top) * PIECES); piece <= last; piece++) {
+				int hash = Mth.murmurHash3Mixer(seed * 31 + piece);
+				double visible = here(share, (hash & 0xFFF) / 4096.0);
+				double upper = Math.min(top, this.heightOf((double) piece / PIECES));
+				double lower = Math.max(bottom, this.heightOf((double) (piece + 1) / PIECES));
+				if (visible > 0 && upper - lower > 0.01) {
+					strips.add(this.strip(upper, lower, aside * ((hash >>> 12 & 0x3FF) / 511.5 - 1), aside * ((hash >>> 22) / 511.5 - 1), visible));
+				}
+			}
 		}
 
 		private Vector3f at(double y) {
@@ -212,12 +244,20 @@ public final class Precipitation {
 		}
 
 		/** The texture is 4 blocks high, measured along the way of the drops and not upright. */
-		private float vAt(double y) {
-			// Kept small by leaving out whole repeats of the texture. It has to be the same number for both ends of a strip: with the rest
-			// of each height, a strip across Y 64 had its texture upside down, and the rain rose.
-			double start = 64 * Math.floor(this.cameraY / 64);
-			return (float) (-(y - start + (y - this.pivot) * (this.textureLength - 1)) * 0.25 + this.v);
+		private double vAt(double y) {
+			return -(y + (y - this.pivot) * (this.textureLength - 1)) * 0.25 + this.v;
 		}
+
+		/** The other way round. */
+		private double heightOf(double v) {
+			return ((this.v - v) * 4 + this.pivot * (this.textureLength - 1)) / this.textureLength;
+		}
+	}
+
+	/** Where drops are in the plane of the ground, to the nearest tenth of a block from the camera, for tests. */
+	Set<String> places() {
+		return Stream.concat(this.rain.stream(), this.snow.stream()).map(strip -> String.format(Locale.ROOT, "%.1f %.1f", (strip.top.x + strip.bottom.x) / 2, (strip.top.z + strip.bottom.z) / 2))
+				.collect(Collectors.toSet());
 	}
 
 	/** Whether the texture goes the right way in all strips, for tests. */

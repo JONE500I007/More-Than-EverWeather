@@ -71,7 +71,7 @@ public final class ClientWind {
 		return SkyWind.extreme(strength);
 	}
 
-	/** How far the wind has pushed the texture of rain or snow ahead. Only the part after the point matters. */
+	/** How far the wind has pushed the texture of rain or snow ahead. It never jumps back, because the pieces of rain are counted by it. */
 	static double rush(boolean snow, float partialTick) {
 		return (snow ? snowRush : rainRush) + partialTick * extremeNow * (snow ? STORM_SNOW_RUSH : STORM_RAIN_RUSH);
 	}
@@ -125,8 +125,8 @@ public final class ClientWind {
 		gustZ += changed * (windNow.z() * gustSpeed - calm.z() * calmSpeed);
 		gustsNow = gusts(level.getGameTime(), 1);
 
-		rainRush = (rainRush + extremeNow * STORM_RAIN_RUSH) % 1;
-		snowRush = (snowRush + extremeNow * STORM_SNOW_RUSH) % 1;
+		rainRush += extremeNow * STORM_RAIN_RUSH;
+		snowRush += extremeNow * STORM_SNOW_RUSH;
 		extremeNow = extreme(windNow.strength());
 
 		// Follows the camera slowly, so rain does not slide sideways each time the player jumps.

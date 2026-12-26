@@ -67,6 +67,8 @@ public final class SkyCommands {
 		dispatcher.register(Commands.literal("sky")
 				.executes(context -> tellSky(context.getSource()))
 				.then(dial("rain", SkyCommands::setRain))
+				// Another name for the same amount, which falls as snow where it is cold.
+				.then(dial("snow", SkyCommands::setRain))
 				.then(dial("wind", (source, amount) -> SkyState.of(source.getServer()).setWind(source.getServer(), amount, SkyState.of(source.getServer()).direction())))
 				.then(dial("clouds", (source, amount) -> SkyState.of(source.getServer()).setClouds(source.getServer(), amount)))
 				.then(Commands.literal("auto").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)).executes(context -> {

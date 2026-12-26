@@ -4,8 +4,12 @@ import java.util.List;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ColorParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.ARGB;
@@ -44,6 +48,7 @@ public final class WindEffects {
 		Minecraft minecraft = Minecraft.getInstance();
 		Vec3 camera = minecraft.gameRenderer.mainCamera().position();
 		ClientWind.tick(level, camera);
+		Windborne.tick(level);
 		WeatherFog.tick(level, minecraft.gameRenderer.mainCamera());
 
 		ParticleStatus status = minecraft.options.particles().get();
@@ -110,6 +115,10 @@ public final class WindEffects {
 		if (strength < DUST_STRENGTH) {
 			return;
 		}
+		if (level.getBlockState(above).is(Blocks.LEAF_LITTER)) {
+			liftLeaf(level, above, strength, random);
+			return;
+		}
 		// A thin layer of snow does not count as ground, so it is found above it.
 		boolean snow = level.getBlockState(above).is(Blocks.SNOW);
 		BlockPos ground = snow ? above : above.below();
@@ -139,6 +148,18 @@ public final class WindEffects {
 			addDust(level, DustKind.PUFF, PUFFS, x, y, z, size, size * 0.4 + random.nextDouble() * random.nextDouble() * 1.2, 16 + random.nextInt(10), color, random);
 		} else {
 			addDust(level, DustKind.GRAIN, GRAINS, x, y, z, 0.23, 0.1 + random.nextDouble() * random.nextDouble() * 3, 30 + random.nextInt(30), color, random);
+		}
+	}
+
+	/** Strong wind picks up leaves that lie on the ground. They are those of the game, so {@link Windborne} carries them on. */
+	private static void liftLeaf(ClientLevel level, BlockPos pos, double strength, RandomSource random) {
+		if (random.nextDouble() < 0.35 * strength * Settings.factor(Settings.FLYING_LEAVES)) {
+			Wind wind = ClientWind.local(pos.getX(), pos.getZ());
+			Particle leaf = Minecraft.getInstance().particleEngine.createParticle(ColorParticleOption.create(ParticleTypes.TINTED_LEAVES, BiomeColors.getAverageDryFoliageColor(level, pos)),
+					pos.getX() + random.nextDouble(), pos.getY() + 0.15, pos.getZ() + random.nextDouble(), 0, 0, 0);
+			if (leaf != null) {
+				leaf.setParticleSpeed(wind.x() * 0.2 * strength, 0.05 + 0.08 * strength * random.nextDouble(), wind.z() * 0.2 * strength);
+			}
 		}
 	}
 

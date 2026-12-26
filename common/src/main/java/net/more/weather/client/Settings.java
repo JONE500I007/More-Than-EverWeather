@@ -131,6 +131,7 @@ public final class Settings {
 	static final Setting<Boolean> HIGH_CLOUDS = toggle("high_clouds", Impact.LOW);
 
 	static final Setting<Integer> PLANT_SWAY = percent("plant_sway", 0, 200, 100, Impact.NONE);
+	static final Setting<Integer> FLYING_LEAVES = percent("flying_leaves", 0, 200, 100, Impact.LOW);
 	static final Setting<Integer> LEAF_SWAY = percent("leaf_sway", 0, 200, 100, Impact.NONE);
 
 	/** One choice for the speed of the game. They leave settings alone that are only a matter of taste. */

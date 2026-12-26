@@ -177,10 +177,10 @@ public final class Landings {
 		}
 		for (int i = 0; i < count; i++) {
 			double away = 0.08 + random.nextDouble() * 0.1;
-			// Off the surface, carried on a little in the direction the drop was going.
-			double speedX = face.getStepX() * away + (face.getStepX() == 0 ? fall.x * 0.08 : 0) + (random.nextDouble() - 0.5) * 0.12;
+			// Off the surface, and a little back to where the drop came from.
+			double speedX = face.getStepX() * away + (face.getStepX() == 0 ? -fall.x * 0.08 : 0) + (random.nextDouble() - 0.5) * 0.12;
 			double speedY = face.getStepY() * away + (face.getStepY() == 0 ? 0.05 : 0.06);
-			double speedZ = face.getStepZ() * away + (face.getStepZ() == 0 ? fall.z * 0.08 : 0) + (random.nextDouble() - 0.5) * 0.12;
+			double speedZ = face.getStepZ() * away + (face.getStepZ() == 0 ? -fall.z * 0.08 : 0) + (random.nextDouble() - 0.5) * 0.12;
 			Minecraft.getInstance().particleEngine.add(new DropletParticle(level,
 					hit.x + face.getStepX() * 0.03, hit.y + face.getStepY() * 0.03, hit.z + face.getStepZ() * 0.03,
 					speedX, speedY, speedZ, frames.get(random.nextInt(frames.size()))));

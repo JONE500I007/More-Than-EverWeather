@@ -155,5 +155,9 @@
 	"commands.more-than-everweather.sky.wind.set": "Set the wind to %s%%",
 	"commands.more-than-everweather.sky.wind.auto": "The wind changes by itself again",
 	"commands.more-than-everweather.sky.clouds.set": "Set the clouds to %s%%",
-	"commands.more-than-everweather.sky.clouds.auto": "The clouds change by themselves again"
+	"commands.more-than-everweather.sky.clouds.auto": "The clouds change by themselves again",
+	"commands.more-than-everweather.sky.snow.set": "Set the snow to %s%%",
+	"commands.more-than-everweather.sky.snow.auto": "The snow changes by itself again",
+	"options.more-than-everweather.flying_leaves": "Flying Leaves",
+	"options.more-than-everweather.flying_leaves.tooltip": "How far the wind carries falling leaves and the spores of spore blossoms. Strong wind also picks up leaf litter. When it is off, they fall like in the game."
 }

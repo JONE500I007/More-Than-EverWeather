@@ -23,5 +23,7 @@
 	"commands.more-than-everweather.sky.wind.set": "ตั้งลมเป็น %s%%",
 	"commands.more-than-everweather.sky.wind.auto": "ลมเปลี่ยนเองอีกครั้ง",
 	"commands.more-than-everweather.sky.clouds.set": "ตั้งเมฆเป็น %s%%",
-	"commands.more-than-everweather.sky.clouds.auto": "เมฆเปลี่ยนเองอีกครั้ง"
+	"commands.more-than-everweather.sky.clouds.auto": "เมฆเปลี่ยนเองอีกครั้ง",
+	"commands.more-than-everweather.sky.snow.set": "ตั้งหิมะเป็น %s%%",
+	"commands.more-than-everweather.sky.snow.auto": "หิมะเปลี่ยนเองอีกครั้ง"
 }

@@ -26,7 +26,7 @@ final class SplashParticle extends WindParticle {
 	private final boolean flat;
 	private final int light;
 
-	/** @param fall the way of the drop. The splash leans over by the same angle, and on in that direction. */
+	/** @param fall the way of the drop. The splash jumps back along it, so it leans over by the same angle. */
 	SplashParticle(ClientLevel level, Vec3 hit, Direction face, Vec3 fall, boolean flat, List<TextureAtlasSprite> frames) {
 		super(level, hit.x, hit.y, hit.z, frames, flat ? 10 : frames.size() * 3 / 2);
 		this.away = new Vector3f(face.getStepX(), face.getStepY(), face.getStepZ());
@@ -34,7 +34,7 @@ final class SplashParticle extends WindParticle {
 		double into = -fall.dot(face.getUnitVec3());
 		Vec3 along = fall.add(face.getUnitVec3().scale(into));
 		if (into > 0.001 && along.lengthSqr() > 0.0001) {
-			this.lean.add(along.scale(Math.min(1 / into, MAX_LEAN / along.length())).toVector3f()).normalize();
+			this.lean.sub(along.scale(Math.min(1 / into, MAX_LEAN / along.length())).toVector3f()).normalize();
 		}
 		this.flat = flat;
 		this.quadSize = flat ? 0.3F + this.random.nextFloat() * 0.15F : 0.35F + this.random.nextFloat() * 0.15F;
@@ -90,6 +90,9 @@ final class SplashParticle extends WindParticle {
 			right.normalize();
 			normal = right.cross(up, new Vector3f());
 			center.fma(this.quadSize, up);
+			// The lower corner of a picture that leans would be in the ground.
+			float aside = up.dot(this.away);
+			center.fma(0.35F * this.quadSize * (float) Math.sqrt(Math.max(0, 1 - aside * aside)), this.away);
 		}
 		this.extractRotatedQuad(state, new Quaternionf().setFromNormalized(new Matrix3f(right, up, normal)), center.x, center.y, center.z, partialTick);
 	}

@@ -214,7 +214,7 @@ public final class SettingsScreen extends OptionsSubScreen {
 	private Page plants() {
 		Page page = new Page("plants");
 		page.header("plants");
-		page.add(page.own(Settings.PLANT_SWAY), page.own(Settings.LEAF_SWAY));
+		page.add(page.own(Settings.PLANT_SWAY), page.own(Settings.LEAF_SWAY), page.own(Settings.FLYING_LEAVES));
 		return page;
 	}
 

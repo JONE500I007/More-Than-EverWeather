@@ -15,6 +15,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.particle.ParticleGroup;
+import net.minecraft.core.particles.ColorParticleOption;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ParticleStatus;
@@ -90,6 +93,7 @@ public class WindClientTest implements FabricClientGameTest {
 			server.runCommand("execute at @p run fill ~-3 ~-1 ~-3 ~3 ~4 ~3 minecraft:air");
 
 			splashes(context, server);
+			leaves(context, server);
 
 			biome(server, "minecraft:snowy_plains");
 			context.waitTicks(60);
@@ -214,7 +218,7 @@ public class WindClientTest implements FabricClientGameTest {
 				Vec3 at = center(splash);
 				if (splash.face().y > 0) {
 					Wind wind = context.computeOnClient(minecraft -> ClientWind.at(minecraft.level, 1));
-					check(splash.lean().x * wind.x() + splash.lean().z * wind.z() > 0.1, "splashes should lean the way the rain goes");
+					check(splash.lean().x * wind.x() + splash.lean().z * wind.z() < -0.1, "splashes should jump back to where the rain comes from");
 				}
 				if (at.x > -6 && at.x < 7 && at.y > -59.9 && at.y < -55.1) {
 					onWall |= splash.face().z < 0;
@@ -231,6 +235,44 @@ public class WindClientTest implements FabricClientGameTest {
 		server.runCommand("fill 1 -60 5 2 -60 6 minecraft:air");
 		server.runCommand("fill -4 -61 3 4 -61 9 minecraft:grass_block");
 		look(server, 0, 0);
+	}
+
+	/** Leaves and spores go with the wind in the open, and fall straight down in a closed room. */
+	private static void leaves(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("weather clear");
+		context.waitTicks(130);
+		for (ParticleOptions kind : new ParticleOptions[] {ParticleTypes.CHERRY_LEAVES, ParticleTypes.PALE_OAK_LEAVES, ColorParticleOption.create(ParticleTypes.TINTED_LEAVES, 0x80A040),
+				ParticleTypes.FALLING_SPORE_BLOSSOM, ParticleTypes.SPORE_BLOSSOM_AIR}) {
+			double open = carried(context, kind);
+			server.runCommand("fill -6 -61 -6 6 -48 6 minecraft:stone hollow");
+			context.waitTicks(10);
+			double closed = carried(context, kind);
+			server.runCommand("fill -6 -60 -6 6 -48 6 minecraft:air");
+			context.waitTicks(10);
+			MoreThanEverWeather.LOGGER.info("Carried {}: {} blocks in the open and {} in a closed room", kind.getType(), open, closed);
+			check(open > 1 && open > 3 * Math.abs(closed), "the wind should carry " + kind.getType() + ", but it went " + open);
+			check(Math.abs(closed) < 0.5, "there should be no wind in a room, but " + kind.getType() + " went " + closed);
+		}
+		server.runCommand("fill -12 -61 -12 12 -61 12 minecraft:grass_block");
+		server.runCommand("fill -12 -60 2 12 -60 14 minecraft:leaf_litter[segment_amount=4]");
+		server.runCommand("tp @p 0.5 -58 -2 0 12");
+		context.waitTicks(60);
+		context.takeScreenshot("leaves-litter");
+		check(context.computeOnClient(minecraft -> Windborne.particles().size()) > 0, "strong wind should pick up leaf litter");
+		server.runCommand("fill -12 -60 2 12 -60 14 minecraft:air");
+		look(server, 0, 0);
+		server.runCommand("weather thunder");
+		server.runCommand("sky wind 80");
+		context.waitTicks(130);
+	}
+
+	/** How far the wind has taken a particle in a second. */
+	private static double carried(ClientGameTestContext context, ParticleOptions kind) {
+		Particle particle = context.computeOnClient(minecraft -> minecraft.particleEngine.createParticle(kind, 0.5, -50, 0.5, 0, 0, 0));
+		context.waitTicks(20);
+		Wind wind = context.computeOnClient(minecraft -> ClientWind.at(minecraft.level, 1));
+		Vec3 at = center(particle);
+		return (at.x - 0.5) * wind.x() + (at.z - 0.5) * wind.z();
 	}
 
 	/** A corner that is too high to blow over, and a low wall in front of it. */

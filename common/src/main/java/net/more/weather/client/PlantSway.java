@@ -94,6 +94,9 @@ public final class PlantSway {
 		Block block = state.getBlock();
 		if (block instanceof LeavesBlock) {
 			return LEAVES << 5;
+		} else if (block instanceof SporeBlossomBlock) {
+			// Its petals are flat and right below the ceiling, so they only tremble.
+			return LEAVES << 5;
 		} else if (block instanceof VineBlock) {
 			return VINE << 5;
 		} else if (!state.getFluidState().isEmpty()) {
@@ -104,7 +107,7 @@ public final class PlantSway {
 		} else if (block instanceof WeepingVinesBlock || block instanceof WeepingVinesPlantBlock || block instanceof CaveVinesBlock
 				|| block instanceof CaveVinesPlantBlock || block instanceof HangingMossBlock) {
 			return mark(level, pos, state, HANGING, 1);
-		} else if (block instanceof HangingRootsBlock || block instanceof SporeBlossomBlock
+		} else if (block instanceof HangingRootsBlock
 				|| block instanceof MangrovePropaguleBlock && state.getValue(MangrovePropaguleBlock.HANGING)) {
 			return mark(level, pos, state, HANGING, 0);
 		} else if (block instanceof DoublePlantBlock) {
