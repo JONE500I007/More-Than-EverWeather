@@ -15,7 +15,11 @@ public final class WindField {
 
 	/** How far gusts travel, in blocks per tick, at a calm-weather strength of 1. */
 	private static final double GUST_SPEED = 1.3;
-	private static final double GUST_SIZE = 28;
+	public static final double GUST_SIZE = 28;
+	/** The smaller gusts on top of the large ones: how much smaller, and where in the noise they are taken from. */
+	public static final double SMALL_GUSTS = 2.7;
+	public static final double SMALL_GUSTS_X = 31.4;
+	public static final double SMALL_GUSTS_Z = 15.9;
 	private static final double EDDY_SIZE = 6;
 	private static final double EDDY_STRENGTH = 0.8;
 
@@ -69,10 +73,13 @@ public final class WindField {
 		return lerp(v, near, far);
 	}
 
+	/** Only uses 32 bits, so that sway.glsl can work out the same gusts on the graphics card. Change both together. */
 	private static double corner(long x, long z) {
-		long hash = x * 0x9E3779B97F4A7C15L ^ z * 0xC2B2AE3D27D4EB4FL;
-		hash = (hash ^ hash >>> 32) * 0xD6E8FEB86659FD93L;
-		return (hash >>> 40) / (double) (1 << 24);
+		int hash = (int) x * 0x9E3779B9 ^ (int) z * 0x85EBCA6B;
+		hash = (hash ^ hash >>> 15) * 0x2C1B3C6D;
+		hash = (hash ^ hash >>> 12) * 0x297A2D39;
+		hash ^= hash >>> 15;
+		return (hash >>> 8) / (double) (1 << 24);
 	}
 
 	private static double fade(double t) {
@@ -93,7 +100,7 @@ public final class WindField {
 		public double at(double x, double z) {
 			double u = (x - this.travelledX) / GUST_SIZE;
 			double v = (z - this.travelledZ) / GUST_SIZE;
-			return 0.5 + 0.7 * noise(u, v) + 0.3 * noise(u * 2.7 + 31.4, v * 2.7 + 15.9);
+			return 0.5 + 0.7 * noise(u, v) + 0.3 * noise(u * SMALL_GUSTS + SMALL_GUSTS_X, v * SMALL_GUSTS + SMALL_GUSTS_Z);
 		}
 
 		/**

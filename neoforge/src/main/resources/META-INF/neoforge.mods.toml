@@ -11,6 +11,9 @@ description='''${mod_description}'''
 [[mixins]]
 config="${mod_id}.mixins.json"
 
+[[mixins]]
+config="${mod_id}.sodium.mixins.json"
+
 [[dependencies.${forge_mod_id}]]
 modId="neoforge"
 type="required"

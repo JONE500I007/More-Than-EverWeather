@@ -29,7 +29,6 @@ public final class WindEffects {
 	private static final WindSprites[] GRAINS = {WindSprites.DUST_GRAIN, WindSprites.DUST_MOTE};
 	private static final WindSprites[] PUFFS = {WindSprites.DUST_PUFF, WindSprites.DUST_PUFF_WIDE, WindSprites.DUST_PUFF_TALL};
 	private static final WindSprites[] BILLOWS = {WindSprites.DUST_BILLOW, WindSprites.DUST_BILLOW_WIDE};
-	private static final WindSprites[] WHIRLS = {WindSprites.DUST_WHIRL};
 	private static final int NEAREST = 5;
 	private static final int FARTHEST = 24;
 	/** Nothing is made on ground further than this above or below the camera, such as over the player's head in a cave. */
@@ -122,9 +121,6 @@ public final class WindEffects {
 		if (strength > 0.6 && choice < 0.12 * strength) {
 			double size = 0.7 + strength * (0.3 + random.nextDouble() * 0.9);
 			addDust(level, DustKind.BILLOW, BILLOWS, x, y, z, size, size * 0.7 + random.nextDouble() * random.nextDouble() * 2, 34 + random.nextInt(18), color, random);
-		} else if (strength > 0.5 && choice > 0.998) {
-			double size = 0.8 + random.nextDouble() * 0.7;
-			addDust(level, DustKind.WHIRL, WHIRLS, x, y, z, size, size, 80 + random.nextInt(60), color, random);
 		} else if (strength > 0.45 && choice < 0.2) {
 			addLine(level, WindSprites.DUST_STREAK, x, y + 0.45, z, wind, color);
 		} else if (choice < 0.5) {
@@ -146,7 +142,7 @@ public final class WindEffects {
 		if (kind == DustKind.GRAIN) {
 			frames = List.of(frames.get(random.nextInt(frames.size())));
 		}
-		double speed = (kind == DustKind.WHIRL ? 0.2 : 0.4) * (0.8 + random.nextDouble() * 0.4);
+		double speed = 0.4 * (0.8 + random.nextDouble() * 0.4);
 		DustParticle dust = new DustParticle(kind, level, x, y + hover, z, frames, lifetime, speed, hover);
 		dust.scaleTo((float) size);
 		dust.setColor(ARGB.red(color) / 255F, ARGB.green(color) / 255F, ARGB.blue(color) / 255F);

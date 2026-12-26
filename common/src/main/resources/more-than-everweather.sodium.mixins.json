@@ -1,0 +1,16 @@
+{
+	"required": false,
+	"minVersion": "0.8.7",
+	"package": "net.more.weather.mixin.sodium",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"BlockRendererMixin",
+		"ChunkMeshBufferBuilderMixin",
+		"CompactChunkVertexMixin",
+		"DefaultChunkRendererMixin",
+		"SodiumTerrainPipelinesMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

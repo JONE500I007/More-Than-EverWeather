@@ -28,6 +28,9 @@ import net.more.weather.wind.WindField.Wind;
 public class WindClientTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
+		if (!System.getProperty("more-than-everweather.test", "all").matches("all|weather")) {
+			return;
+		}
 		context.runOnClient(minecraft -> minecraft.options.particles().set(ParticleStatus.ALL));
 
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
@@ -100,10 +103,9 @@ public class WindClientTest implements FabricClientGameTest {
 			context.takeScreenshot("desert-storm");
 			check(count(context, DustParticle.class) > 0, "a dry storm on sand should raise dust");
 			context.runOnClient(minecraft -> {
-				WindSprites[] looks = {WindSprites.DUST_BILLOW, WindSprites.DUST_WHIRL, WindSprites.DUST_BILLOW_WIDE};
+				WindSprites[] looks = {WindSprites.DUST_BILLOW, WindSprites.DUST_BILLOW_WIDE};
 				for (int i = 0; i < looks.length; i++) {
-					DustKind kind = i == 1 ? DustKind.WHIRL : DustKind.BILLOW;
-					DustParticle dust = new DustParticle(kind, minecraft.level, (i - 1) * 3.5, -58.8, 5, looks[i].get(), 40, 0, 1.2);
+					DustParticle dust = new DustParticle(DustKind.BILLOW, minecraft.level, i * 7 - 3.5, -58.8, 5, looks[i].get(), 40, 0, 1.2);
 					dust.scaleTo(1.2F);
 					dust.setColor(0.93F, 0.9F, 0.8F);
 					minecraft.particleEngine.add(dust);
@@ -111,12 +113,13 @@ public class WindClientTest implements FabricClientGameTest {
 			});
 			context.waitTicks(16);
 			context.takeScreenshot("dust-big");
+			EnumSet<DustKind> wanted = EnumSet.complementOf(EnumSet.of(DustKind.WHIRL));
 			EnumSet<DustKind> seen = EnumSet.noneOf(DustKind.class);
-			for (int i = 0; i < 60 && seen.size() < DustKind.values().length; i++) {
+			for (int i = 0; i < 60 && seen.size() < wanted.size(); i++) {
 				context.waitTicks(10);
 				particles(context, DustParticle.class).forEach(dust -> seen.add(dust.kind()));
 			}
-			check(seen.size() == DustKind.values().length, "a dry storm should bring every kind of dust, but only had " + seen);
+			check(seen.equals(wanted), "a dry storm should bring " + wanted + ", but had " + seen);
 			dustAgainstWalls(context, server);
 			dustDownSteps(context, server);
 

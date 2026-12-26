@@ -5,7 +5,9 @@
 	"environment": "client",
 	"entrypoints": {
 		"fabric-client-gametest": [
-			"net.more.weather.client.WindClientTest"
+			"net.more.weather.client.WindClientTest",
+			"net.more.weather.client.PlantClientTest",
+			"net.more.weather.client.PlantSpeedClientTest"
 		]
 	}
 }

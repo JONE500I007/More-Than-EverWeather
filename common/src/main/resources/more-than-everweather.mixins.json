@@ -7,7 +7,13 @@
 		"ExampleMixin"
 	],
 	"client": [
+		"client.BindGroupLayoutsMixin",
+		"client.ChunkSectionsToRenderMixin",
 		"client.ClientLevelMixin",
+		"client.GlobalSettingsUniformMixin",
+		"client.SectionBufferBuilderMixin",
+		"client.SectionCompilerMixin",
+		"client.ShaderConfigsMixin",
 		"client.WeatherEffectRendererMixin"
 	],
 	"injectors": {

@@ -6,7 +6,7 @@ enum DustKind {
 	PUFF(true, false),
 	/** A cloud that swells and breaks up. */
 	BILLOW(false, false),
-	/** A little whirlwind that turns until it fades. */
+	/** A little whirlwind that turns until it fades. Nothing makes these for now. */
 	WHIRL(false, true);
 
 	/** Whether it comes down and lies on the ground in the end. The others fade in the air. */
