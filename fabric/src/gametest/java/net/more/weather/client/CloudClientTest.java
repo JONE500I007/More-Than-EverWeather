@@ -70,9 +70,9 @@ public class CloudClientTest implements FabricClientGameTest {
 			int[] storm = views(context, server, "storm");
 			for (CloudLayer layer : CloudLayer.values()) {
 				int i = layer.ordinal();
-				MoreThanEverWeather.LOGGER.info("Faces of {}: {} clear, {} rain, {} storm", layer, clear[i], rain[i], storm[i]);
+				MoreThanEverWeather.LOGGER.info("Boxes of {}: {} clear, {} rain, {} storm", layer, clear[i], rain[i], storm[i]);
 				check(clear[i] > 0, layer + " should have clouds on a clear day");
-				check(storm[i] > clear[i], layer + " should have more clouds in a storm");
+				check(storm[i] > rain[i] && rain[i] > clear[i], layer + " should have more clouds in rain and the most in a storm");
 			}
 
 			server.runCommand("execute in minecraft:the_nether run tp @a 0 90 0");
@@ -80,16 +80,16 @@ public class CloudClientTest implements FabricClientGameTest {
 			server.runCommand("execute in minecraft:overworld run tp @a 100000 70 -100000 0 -30");
 			context.waitTicks(80);
 			context.takeScreenshot("clouds-elsewhere");
-			check(faces(context)[0] > 0, "there should be clouds after coming back from the nether");
+			check(boxes(context)[0] > 0, "there should be clouds after coming back from the nether");
 		}
 	}
 
 	private static int[] views(ClientGameTestContext context, TestServerContext server, String name) {
 		int[] below = view(context, server, name + "-below", 70, -25);
 		view(context, server, name + "-up", 70, -75);
-		view(context, server, name + "-in", 196, 0);
-		view(context, server, name + "-between", 222, 5);
-		view(context, server, name + "-over", 350, 35);
+		view(context, server, name + "-in", 205, 0);
+		view(context, server, name + "-between", 262, 5);
+		view(context, server, name + "-over", 400, 35);
 		return below;
 	}
 
@@ -97,13 +97,13 @@ public class CloudClientTest implements FabricClientGameTest {
 		server.runCommand("tp @p 0.5 " + y + " 0.5 0 " + pitch);
 		context.waitTicks(20);
 		context.takeScreenshot("clouds-" + name);
-		return faces(context);
+		return boxes(context);
 	}
 
-	private static int[] faces(ClientGameTestContext context) {
+	private static int[] boxes(ClientGameTestContext context) {
 		return context.computeOnClient(minecraft -> {
 			CloudLayers layers = ((CloudLayers.Holder) minecraft.levelRenderer.cloudRenderer()).moreThanEverWeather$layers();
-			return Arrays.stream(CloudLayer.values()).mapToInt(layers::faces).toArray();
+			return Arrays.stream(CloudLayer.values()).mapToInt(layers::boxes).toArray();
 		});
 	}
 

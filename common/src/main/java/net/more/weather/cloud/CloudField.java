@@ -17,8 +17,8 @@ public final class CloudField {
 
 	/** How dense the clouds are in a cell: 0 for clear sky, and up to 1. */
 	public static double density(CloudLayer layer, int cellX, int cellZ, double time, double rain, double thunder) {
-		double x = (cellX + 0.5) * layer.cell / layer.stretch;
-		double z = (cellZ + 0.5) * layer.cell;
+		double x = (cellX + 0.5) * layer.spacing / layer.stretch;
+		double z = (cellZ + 0.5) * layer.spacing;
 		double t = time / LIFETIME;
 		int seed = layer.ordinal() * 7919;
 		double shape = 0.5 * noise(seed, x / 170, z / 170, t * 0.6) + 0.32 * noise(seed + 1, x / 72, z / 72, t) + 0.18 * noise(seed + 2, x / 30, z / 30, t * 1.7);

@@ -3,11 +3,13 @@ package net.more.weather.client;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
@@ -31,9 +33,8 @@ import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryUtil;
 
 import net.more.weather.MoreThanEverWeather;
+import net.more.weather.cloud.CloudBoxes;
 import net.more.weather.cloud.CloudLayer;
-import net.more.weather.cloud.CloudMesh;
-import net.more.weather.cloud.CloudMesh.View;
 import net.more.weather.wind.WindField;
 import net.more.weather.wind.WindField.Gusts;
 
@@ -46,10 +47,19 @@ public final class CloudLayers implements AutoCloseable {
 	private static final int REACH = 2;
 	/** The game makes clouds nearly black in a storm. That is too dark now that they cover the whole sky. */
 	private static final float STORM_LIGHT = 1.9F;
-	private static final int VERTEX_SIZE = DefaultVertexFormat.POSITION_COLOR.getVertexSize();
+	/** The corners of a box, with the indices for four corners of each face. */
+	private static final int INDICES = 36;
+	private static final VertexFormat BOX = VertexFormat.builder(1)
+			.addAttribute("BoxPosition", GpuFormat.RGB32_FLOAT)
+			.addAttribute("BoxSize", GpuFormat.RGB32_FLOAT)
+			.addAttribute("Color", GpuFormat.RGBA8_UNORM)
+			.build();
 
-	private static final RenderPipeline FANCY = pipeline("cloud_layers", true);
-	private static final RenderPipeline FAST = pipeline("cloud_layers_flat", false);
+	/** Boxes do not hide each other, so this does not write any depth. */
+	private static final RenderPipeline COLOR = pipeline("cloud_layers", new ColorTargetState(BlendFunction.TRANSLUCENT), false).build();
+	/** For the improved transparency of the game, which has to know how far away the clouds are. */
+	private static final RenderPipeline DEPTH = pipeline("cloud_layers_depth", new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_NONE), true)
+			.withShaderDefine("DEPTH_ONLY").build();
 
 	/** Only for comparing the speed with the clouds of the game. */
 	static boolean enabled = true;
@@ -66,7 +76,7 @@ public final class CloudLayers implements AutoCloseable {
 		return enabled && !ShaderPacks.inUse();
 	}
 
-	private static RenderPipeline pipeline(String name, boolean cull) {
+	private static RenderPipeline.Builder pipeline(String name, ColorTargetState color, boolean writeDepth) {
 		Identifier shader = Identifier.fromNamespaceAndPath(MoreThanEverWeather.MOD_ID, "core/cloud_layers");
 		return RenderPipeline.builder()
 				.withBindGroupLayout(BindGroupLayouts.GLOBALS)
@@ -75,13 +85,11 @@ public final class CloudLayers implements AutoCloseable {
 				.withBindGroupLayout(BindGroupLayouts.FOG)
 				.withVertexShader(shader)
 				.withFragmentShader(shader)
-				.withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+				.withVertexBinding(0, BOX)
 				.withPrimitiveTopology(PrimitiveTopology.QUADS)
-				.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-				.withDepthStencilState(DepthStencilState.DEFAULT)
-				.withCull(cull)
-				.withLocation(Identifier.fromNamespaceAndPath(MoreThanEverWeather.MOD_ID, "pipeline/" + name))
-				.build();
+				.withColorTargetState(color)
+				.withDepthStencilState(new DepthStencilState(DepthStencilState.DEFAULT.depthTest(), writeDepth))
+				.withLocation(Identifier.fromNamespaceAndPath(MoreThanEverWeather.MOD_ID, "pipeline/" + name));
 	}
 
 	public void prepare(int color, CloudStatus status, float height, int range, Vec3 camera, long gameTime, float partialTick) {
@@ -95,23 +103,33 @@ public final class CloudLayers implements AutoCloseable {
 		for (Layer layer : this.layers) {
 			layer.prepare(color, status == CloudStatus.FAST, height, range * 16, camera, gusts, gameTime, rain, thunder);
 		}
-		// The farthest first, because clouds hide what is drawn after them.
+		RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).requestIndexCount(INDICES);
+		// The farthest first, so that nearer clouds are drawn over them.
 		Arrays.sort(this.layers, Comparator.comparingDouble(layer -> -Math.abs(layer.offset.y)));
 	}
 
-	public void render(CloudStatus status, RenderPass renderPass) {
+	public void render(RenderPass renderPass) {
 		renderPass.pushDebugGroup(() -> "Cloud layers");
 		RenderSystem.bindDefaultUniforms(renderPass);
-		renderPass.setPipeline(RenderSystem.getCompiledPipeline(status == CloudStatus.FAST ? FAST : FANCY, renderPass.activeSubpass()));
-		for (Layer layer : this.layers) {
-			layer.render(renderPass);
+		this.render(renderPass, COLOR);
+		if (Minecraft.getInstance().gameRenderer.useImprovedTransparency()) {
+			this.render(renderPass, DEPTH);
 		}
 		renderPass.popDebugGroup();
 	}
 
-	/** The number of faces of a layer, for tests. */
-	int faces(CloudLayer type) {
-		return Arrays.stream(this.layers).filter(layer -> layer.type == type).mapToInt(layer -> layer.faces).sum();
+	private void render(RenderPass renderPass, RenderPipeline pipeline) {
+		renderPass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, renderPass.activeSubpass()));
+		RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+		renderPass.setIndexBuffer(indices.getBuffer(), indices.type());
+		for (Layer layer : this.layers) {
+			layer.render(renderPass);
+		}
+	}
+
+	/** The number of boxes of a layer, for tests. */
+	int boxes(CloudLayer type) {
+		return Arrays.stream(this.layers).filter(layer -> layer.type == type).mapToInt(layer -> layer.boxes).sum();
 	}
 
 	@Override
@@ -121,12 +139,11 @@ public final class CloudLayers implements AutoCloseable {
 		}
 	}
 
-	/** What a mesh was built for. */
-	private record Shape(int cellX, int cellZ, int radius, long step, int rain, int thunder, View view, boolean flat) {
+	/** What the boxes were built for. */
+	private record Shape(int cellX, int cellZ, int radius, long step, int rain, int thunder, boolean below, boolean flat) {
 		private boolean isCloseTo(Shape other) {
-			int reach = this.view == View.INSIDE ? 0 : REACH;
-			return Math.abs(this.cellX - other.cellX) <= reach && Math.abs(this.cellZ - other.cellZ) <= reach && this.radius == other.radius && this.step == other.step
-					&& this.rain == other.rain && this.thunder == other.thunder && this.view == other.view && this.flat == other.flat;
+			return Math.abs(this.cellX - other.cellX) <= REACH && Math.abs(this.cellZ - other.cellZ) <= REACH && this.radius == other.radius && this.step == other.step
+					&& this.rain == other.rain && this.thunder == other.thunder && this.below == other.below && this.flat == other.flat;
 		}
 	}
 
@@ -137,10 +154,10 @@ public final class CloudLayers implements AutoCloseable {
 
 		private @Nullable Shape shape;
 		private @Nullable GpuBuffer vertices;
-		private int faces;
+		private int boxes;
 
 		private @Nullable Shape nextShape;
-		private @Nullable CompletableFuture<Mesh> next;
+		private @Nullable CompletableFuture<Boxes> next;
 
 		private Layer(CloudLayer type) {
 			this.type = type;
@@ -154,36 +171,33 @@ public final class CloudLayers implements AutoCloseable {
 			double x = camera.x - gusts.travelledX() * this.type.drift;
 			double z = camera.z - gusts.travelledZ() * this.type.drift;
 			double bottom = (double) height + this.type.height - camera.y;
-			View view = bottom > 0 ? View.BELOW : bottom + this.type.thickest() < 0 ? View.ABOVE : View.INSIDE;
+			boolean below = bottom + this.type.thickest() / 2 > 0;
 			// Not all layers in the same frame.
 			long step = (gameTime + this.type.ordinal() * (STEP / 3)) / STEP;
-			Shape wanted = new Shape(Mth.floor(x / this.type.cell), Mth.floor(z / this.type.cell), Mth.ceil((float) range / this.type.cell), step, rain, thunder, view, flat);
+			Shape wanted = new Shape(Mth.floor(x / this.type.spacing), Mth.floor(z / this.type.spacing), Mth.ceil((float) range / this.type.spacing), step, rain, thunder, below, flat);
 
 			if (this.next != null && this.next.isDone()) {
 				this.finish();
 			}
 			if (this.next == null && (this.shape == null || !this.shape.isCloseTo(wanted))) {
 				this.nextShape = wanted;
-				this.next = CompletableFuture.supplyAsync(() -> Mesh.build(this.type, wanted), Util.backgroundExecutor());
+				this.next = CompletableFuture.supplyAsync(() -> Boxes.build(this.type, wanted), Util.backgroundExecutor());
 			}
 			if (this.shape != null) {
-				this.offset.set((float) ((double) this.shape.cellX * this.type.cell - x), (float) bottom, (float) ((double) this.shape.cellZ * this.type.cell - z));
-			}
-			if (this.faces > 0) {
-				RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).requestIndexCount(6 * this.faces);
+				this.offset.set((float) ((double) this.shape.cellX * this.type.spacing - x), (float) bottom, (float) ((double) this.shape.cellZ * this.type.spacing - z));
 			}
 		}
 
-		/** Takes over the mesh that was built in the background. */
+		/** Takes over the boxes that were built in the background. */
 		private void finish() {
-			try (Mesh mesh = this.next.join()) {
+			try (Boxes boxes = this.next.join()) {
 				if (this.vertices != null) {
 					this.vertices.close();
 					this.vertices = null;
 				}
-				this.faces = mesh.faces();
-				if (this.faces > 0) {
-					this.vertices = RenderSystem.getDevice().createBuffer(() -> "More Than EverWeather clouds " + this.type, GpuBuffer.USAGE_VERTEX, mesh.data());
+				this.boxes = boxes.count();
+				if (this.boxes > 0) {
+					this.vertices = RenderSystem.getDevice().createBuffer(() -> "More Than EverWeather clouds " + this.type, GpuBuffer.USAGE_VERTEX, boxes.data());
 				}
 			}
 			this.shape = this.nextShape;
@@ -194,55 +208,57 @@ public final class CloudLayers implements AutoCloseable {
 			if (this.vertices == null) {
 				return;
 			}
-			RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
 			renderPass.setUniform("DynamicTransforms", RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy(),
 					this.color, this.offset, new Matrix4f()));
-			renderPass.setIndexBuffer(indices.getBuffer(), indices.type());
 			renderPass.setVertexBuffer(0, this.vertices.slice());
-			renderPass.drawIndexed(6 * this.faces, 1, 0, 0, 0);
+			renderPass.drawIndexed(INDICES, this.boxes, 0, 0, 0);
 		}
 
 		private void close() {
 			if (this.next != null) {
-				this.next.thenAccept(Mesh::close);
+				this.next.thenAccept(Boxes::close);
 				this.next = null;
 			}
 			if (this.vertices != null) {
 				this.vertices.close();
 				this.vertices = null;
 			}
-			this.faces = 0;
+			this.boxes = 0;
 			this.shape = null;
 		}
 	}
 
-	/** Vertices in memory that has to be freed. */
-	private static final class Mesh implements CloudMesh.Output, AutoCloseable {
-		private ByteBuffer buffer = MemoryUtil.memAlloc(1 << 18);
+	/** Boxes in memory that has to be freed. */
+	private static final class Boxes implements CloudBoxes.Output, AutoCloseable {
+		private static final int SIZE = BOX.getVertexSize();
 
-		private static Mesh build(CloudLayer type, Shape shape) {
-			Mesh mesh = new Mesh();
+		private ByteBuffer buffer = MemoryUtil.memAlloc(1 << 16);
+
+		private static Boxes build(CloudLayer type, Shape shape) {
+			Boxes boxes = new Boxes();
 			try {
-				CloudMesh.build(type, shape.cellX, shape.cellZ, shape.radius, (double) shape.step * STEP, (double) shape.rain / WEATHER_STEPS,
-						(double) shape.thunder / WEATHER_STEPS, shape.view, shape.flat, mesh);
+				CloudBoxes.build(type, shape.cellX, shape.cellZ, shape.radius, (double) shape.step * STEP, (double) shape.rain / WEATHER_STEPS,
+						(double) shape.thunder / WEATHER_STEPS, shape.below, shape.flat, boxes);
 			} catch (Throwable e) {
-				mesh.close();
+				boxes.close();
 				throw e;
 			}
-			return mesh;
+			return boxes;
 		}
 
 		@Override
-		public void vertex(float x, float y, float z, float brightness, float alpha) {
-			if (this.buffer.remaining() < VERTEX_SIZE) {
+		public void box(double x, double y, double z, double width, double height, double depth, double brightness, double alpha) {
+			if (this.buffer.remaining() < SIZE) {
 				this.buffer = MemoryUtil.memRealloc(this.buffer, this.buffer.capacity() * 2);
 			}
-			byte shade = (byte) Math.round(brightness * 255);
-			this.buffer.putFloat(x).putFloat(y).putFloat(z).put(shade).put(shade).put(shade).put((byte) Math.round(alpha * 255));
+			byte light = (byte) Math.round(brightness * 255);
+			this.buffer.putFloat((float) (x - width / 2)).putFloat((float) y).putFloat((float) (z - depth / 2));
+			this.buffer.putFloat((float) width).putFloat((float) height).putFloat((float) depth);
+			this.buffer.put(light).put(light).put(light).put((byte) Math.round(alpha * 255));
 		}
 
-		private int faces() {
-			return this.buffer.position() / VERTEX_SIZE / 4;
+		private int count() {
+			return this.buffer.position() / SIZE;
 		}
 
 		private ByteBuffer data() {

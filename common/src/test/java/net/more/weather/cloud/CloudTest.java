@@ -1,13 +1,10 @@
 package net.more.weather.cloud;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-
-import net.more.weather.cloud.CloudMesh.View;
 
 class CloudTest {
 	private static final int SIZE = 400;
@@ -73,17 +70,53 @@ class CloudTest {
 
 	@ParameterizedTest
 	@EnumSource
-	void meshesAreWholeAndStayInBounds(CloudLayer layer) {
-		for (View view : View.values()) {
+	void boxesStayInBounds(CloudLayer layer) {
+		for (boolean below : new boolean[] {false, true}) {
 			int[] count = new int[1];
-			CloudMesh.build(layer, -7, 100000, 40, 300, 0.5, 0, view, false, (x, y, z, brightness, alpha) -> {
+			CloudBoxes.build(layer, -7, 100000, 40, 300, 1, 1, below, false, (x, y, z, width, height, depth, brightness, alpha) -> {
 				count[0]++;
-				assertTrue(Math.abs(x) <= 41 * layer.cell && Math.abs(z) <= 41 * layer.cell && y >= 0 && y <= layer.thickest());
-				assertTrue(brightness > 0.4 && brightness <= 1 && alpha > 0 && alpha <= 1);
+				assertTrue(Math.abs(x) <= 42 * layer.spacing && Math.abs(z) <= 42 * layer.spacing);
+				assertTrue(y >= 0 && height > 0 && y + height <= layer.thickest() * 1.2, "a box reaches up to " + (y + height));
+				assertTrue(width > layer.spacing / 2.0 && depth > layer.spacing / 2.0);
+				assertTrue(brightness > 0.7 && brightness <= 1 && alpha > 0 && alpha <= 1);
 			});
 			assertTrue(count[0] > 0);
-			assertEquals(0, count[0] % 4);
 		}
+	}
+
+	/** How much of the light from above is stopped by all layers together, on average. */
+	private static double hidden(double rain, double thunder) {
+		double sum = 0;
+		int samples = 0;
+		for (int day = 0; day < 6; day++) {
+			double[] light = new double[900];
+			java.util.Arrays.fill(light, 1);
+			for (CloudLayer layer : CloudLayer.values()) {
+				CloudBoxes.build(layer, day * 100, 0, 400 / layer.spacing + 2, day * 24000, rain, thunder, true, false, (x, y, z, width, height, depth, brightness, alpha) -> {
+					for (int i = 0; i < light.length; i++) {
+						double sampleX = (i % 30 - 14.5) * 20;
+						double sampleZ = (i / 30 - 14.5) * 20;
+						if (Math.abs(sampleX - x) < width / 2 && Math.abs(sampleZ - z) < depth / 2) {
+							light[i] *= 1 - alpha;
+						}
+					}
+				});
+			}
+			for (double left : light) {
+				sum += 1 - left;
+				samples++;
+			}
+		}
+		return sum / samples;
+	}
+
+	@Test
+	void stormsHideTheSky() {
+		double clear = hidden(0, 0);
+		double rain = hidden(1, 0);
+		double storm = hidden(1, 1);
+		System.out.printf("Clouds hide %.2f of the sky when it is clear, %.2f in rain and %.2f in a storm%n", clear, rain, storm);
+		assertTrue(clear < 0.45 && rain > clear + 0.15 && storm > 0.9);
 	}
 
 	/** Prints how long it takes with the farthest clouds of the options. */
@@ -93,9 +126,9 @@ class CloudTest {
 			for (CloudLayer layer : CloudLayer.values()) {
 				int[] count = new int[1];
 				long start = System.nanoTime();
-				CloudMesh.build(layer, 0, 0, 2048 / layer.cell + 1, 300, 1, 1, View.BELOW, false, (x, y, z, brightness, alpha) -> count[0]++);
+				CloudBoxes.build(layer, 0, 0, 2048 / layer.spacing + 1, 300, 1, 1, true, false, (x, y, z, width, height, depth, brightness, alpha) -> count[0]++);
 				if (round == 3) {
-					System.out.printf("%s in a storm: %d faces in %.1f ms%n", layer, count[0] / 4, (System.nanoTime() - start) / 1e6);
+					System.out.printf("%s in a storm: %d boxes in %.1f ms%n", layer, count[0], (System.nanoTime() - start) / 1e6);
 				}
 			}
 		}

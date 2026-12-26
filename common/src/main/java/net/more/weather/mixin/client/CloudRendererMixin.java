@@ -36,7 +36,7 @@ abstract class CloudRendererMixin implements Holder {
 	@Inject(method = "render(Lnet/minecraft/client/CloudStatus;Lcom/mojang/renderpearl/api/commands/RenderPass;)V", at = @At("HEAD"), cancellable = true)
 	private void moreThanEverWeather$render(CloudStatus status, RenderPass renderPass, CallbackInfo info) {
 		if (CloudLayers.isUsed()) {
-			this.moreThanEverWeather$layers.render(status, renderPass);
+			this.moreThanEverWeather$layers.render(renderPass);
 			info.cancel();
 		}
 	}

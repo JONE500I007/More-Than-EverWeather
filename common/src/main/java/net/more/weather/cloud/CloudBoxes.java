@@ -1,0 +1,92 @@
+package net.more.weather.cloud;
+
+/**
+ * Builds clouds out of large see-through boxes that overlap. One box can hardly be seen and many look solid, so clouds are thick in
+ * the middle and fade out at their edges. Positions are in blocks from the corner of a cell, at the height of the layer.
+ */
+public final class CloudBoxes {
+	/** Up to here every box is drawn. Farther away there are fewer and larger ones, or there would be far too many. */
+	private static final double DETAILED = 450;
+	private static final double FARTHEST = 2048;
+	/** The part of the boxes that is left at the farthest distance. */
+	private static final double LEFT = 0.3;
+	/** How much darker the bottom of a cloud is than its top. */
+	private static final double SHADOW = 0.2;
+
+	private CloudBoxes() {
+	}
+
+	public interface Output {
+		/**
+		 * @param x the middle of the box, like z
+		 * @param y the bottom of the box
+		 * @param alpha from 0 to 1
+		 */
+		void box(double x, double y, double z, double width, double height, double depth, double brightness, double alpha);
+	}
+
+	/**
+	 * @param below whether the camera is below the layer
+	 * @param flat whether to use as few boxes as possible
+	 */
+	public static void build(CloudLayer layer, int centerX, int centerZ, int radius, double time, double rain, double thunder, boolean below, boolean flat, Output output) {
+		// From far to near, because everything behind a box has to be there already when it is drawn.
+		for (int ring = 2 * radius; ring >= 0; ring--) {
+			for (int x = -Math.min(ring, radius); x <= Math.min(ring, radius); x++) {
+				int z = ring - Math.abs(x);
+				if (z <= radius && x * x + z * z <= radius * radius) {
+					cell(layer, centerX, centerZ, x, z, time, rain, thunder, below, flat, output);
+					if (z != 0) {
+						cell(layer, centerX, centerZ, x, -z, time, rain, thunder, below, flat, output);
+					}
+				}
+			}
+		}
+	}
+
+	private static void cell(CloudLayer layer, int centerX, int centerZ, int x, int z, double time, double rain, double thunder, boolean below, boolean flat, Output output) {
+		double density = CloudField.density(layer, centerX + x, centerZ + z, time, rain, thunder);
+		if (density <= 0) {
+			return;
+		}
+		double distance = Math.sqrt((double) x * x + (double) z * z) * layer.spacing;
+		double share = 1 - (1 - LEFT) * Math.clamp((distance - DETAILED) / (FARTHEST - DETAILED), 0, 1);
+		double opacity = layer.opacity(rain, thunder);
+		int stack = flat ? 1 : layer.stack + (thunder > 0 ? 1 : 0);
+		// The last box is only there in a storm.
+		double boxes = flat ? 2 * density : density * (layer.stack + thunder);
+
+		for (int i = 0; i < stack; i++) {
+			// The farthest box first here as well.
+			int level = below ? stack - 1 - i : i;
+			int seed = hash(centerX + x, centerZ + z, layer.ordinal() * 16 + level);
+			// Boxes come and go by fading, never at once.
+			double here = Math.min(1, boxes - level) * Math.clamp((share - random(seed, 0)) * 8 + 1, 0, 1);
+			if (here <= 0.02) {
+				continue;
+			}
+			// Higher boxes are smaller, which makes heaps, and those that stand for others are larger.
+			double size = layer.width * (0.75 + 0.5 * random(seed, 1)) * (1 - 0.35 * level / layer.stack) / Math.sqrt(share);
+			double height = layer.boxHeight * (0.8 + 0.5 * random(seed, 2));
+			double boxX = (x + 0.5 + 0.7 * (random(seed, 3) - 0.5)) * layer.spacing;
+			double boxZ = (z + 0.5 + 0.7 * (random(seed, 4) - 0.5)) * layer.spacing;
+			double boxY = layer.boxHeight * (level * 0.75 + 0.35 * random(seed, 5));
+			double light = 1 - SHADOW * (1 - (level + 0.5) / stack) * density;
+			output.box(boxX, boxY, boxZ, size * Math.sqrt(layer.stretch), height, size, light, opacity * here);
+		}
+	}
+
+	private static int hash(int x, int z, int seed) {
+		int hash = x * 0x9E3779B9 ^ z * 0x85EBCA6B ^ seed * 0x27D4EB2F;
+		hash = (hash ^ hash >>> 15) * 0x2C1B3C6D;
+		return (hash ^ hash >>> 12) * 0x297A2D39;
+	}
+
+	/** One of several numbers between 0 and 1 for each box. */
+	private static double random(int seed, int index) {
+		int hash = (seed + index * 0x9E3779B9) * 0x2C1B3C6D;
+		hash = (hash ^ hash >>> 13) * 0x297A2D39;
+		hash ^= hash >>> 15;
+		return (hash >>> 8) / (double) (1 << 24);
+	}
+}

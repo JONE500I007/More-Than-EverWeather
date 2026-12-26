@@ -67,10 +67,10 @@ public class PlantSpeedClientTest implements FabricClientGameTest {
 		}
 	}
 
-	/** Rain covers most of the sky, and all of it is in view. */
+	/** A storm has the most clouds, and all of them are in view. */
 	private static void clouds(ClientGameTestContext context, TestServerContext server) {
 		context.runOnClient(minecraft -> minecraft.options.cloudStatus().set(CloudStatus.FANCY));
-		server.runCommand("weather rain");
+		server.runCommand("weather thunder");
 		server.runCommand("tp @p 0.5 130 0.5 0 -30");
 		context.waitTicks(140);
 		for (int round = 0; round < 3; round++) {
