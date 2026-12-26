@@ -96,10 +96,11 @@ public final class CloudLayers implements AutoCloseable {
 			return;
 		}
 		Vec3 drift = ClientWind.travelled(gameTime, partialTick);
-		int rain = Math.round(level.getRainLevel(partialTick) * WEATHER_STEPS);
-		int thunder = Math.round(level.getThunderLevel(partialTick) * WEATHER_STEPS);
+		int rain = (int) Math.round(ClientSky.cloudRain(level.getRainLevel(partialTick)) * WEATHER_STEPS);
+		int thunder = (int) Math.round(ClientSky.cloudThunder(level.getThunderLevel(partialTick)) * WEATHER_STEPS);
+		float light = Mth.lerp(level.getThunderLevel(partialTick), 1, STORM_LIGHT);
 		for (Layer layer : this.layers) {
-			layer.prepare(color, status == CloudStatus.FAST, height, range * 16, camera, drift, gameTime, rain, thunder);
+			layer.prepare(color, light, status == CloudStatus.FAST, height, range * 16, camera, drift, gameTime, rain, thunder);
 		}
 		RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).requestIndexCount(INDICES);
 		// The farthest first, so that nearer clouds are drawn over them.
@@ -161,9 +162,8 @@ public final class CloudLayers implements AutoCloseable {
 			this.type = type;
 		}
 
-		private void prepare(int color, boolean flat, float height, int range, Vec3 camera, Vec3 drift, long gameTime, int rain, int thunder) {
+		private void prepare(int color, float light, boolean flat, float height, int range, Vec3 camera, Vec3 drift, long gameTime, int rain, int thunder) {
 			ARGB.vector4fFromARGB32(color).get(this.color);
-			float light = Mth.lerp((float) thunder / WEATHER_STEPS, 1, STORM_LIGHT);
 			this.color.mul(light, light, light, 1);
 			// The position in the pattern of the clouds, which moves with the wind.
 			double x = camera.x - drift.x * this.type.drift;

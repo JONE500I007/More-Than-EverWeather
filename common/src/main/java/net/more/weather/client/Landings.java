@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
@@ -21,7 +22,6 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
-import net.more.weather.wind.WindField;
 import net.more.weather.wind.WindField.Wind;
 
 /**
@@ -31,6 +31,12 @@ import net.more.weather.wind.WindField.Wind;
 final class Landings {
 	private static final int DROPS = 36;
 	private static final double RADIUS = 14;
+	/** More splashes farther away. Spread over so much ground they are few in each place, but there are many in view. */
+	private static final int FAR_DROPS = 110;
+	private static final double FAR_RADIUS = 72;
+	private static final double FAR_HEIGHT = 40;
+	/** Farther away nobody could see droplets, or snowflakes on the ground. */
+	private static final double DETAILED = 22;
 	private static final double HEIGHT = 12;
 	/** Snowflakes stay for so much longer than splashes that far fewer are needed. */
 	private static final float SNOWFLAKE_CHANCE = 0.3F;
@@ -43,6 +49,7 @@ final class Landings {
 		if (rain <= 0.2F) {
 			return;
 		}
+		amount *= ClientSky.falling();
 
 		Minecraft minecraft = Minecraft.getInstance();
 		RandomSource random = level.getRandom();
@@ -50,28 +57,35 @@ final class Landings {
 				entity -> !entity.isSpectator() && !entity.isInvisible()
 						&& (entity != minecraft.getCameraEntity() || !minecraft.options.getCameraType().isFirstPerson()));
 
-		int drops = (int) (DROPS * rain * amount);
+		drops(level, camera, wind, DROPS * rain * amount, 0, RADIUS, HEIGHT, bodies, random);
+		drops(level, camera, wind, FAR_DROPS * rain * amount, RADIUS, FAR_RADIUS, FAR_HEIGHT, List.of(), random);
+	}
+
+	private static void drops(ClientLevel level, Vec3 camera, Wind wind, double count, double nearest, double farthest, double height, List<LivingEntity> bodies,
+			RandomSource random) {
+		// A part of a drop is a chance for one.
+		int drops = (int) (count + random.nextDouble());
 		for (int i = 0; i < drops; i++) {
 			double angle = random.nextDouble() * 2 * Math.PI;
-			double distance = random.nextDouble() * RADIUS;
+			double distance = Mth.lerp(random.nextDouble(), nearest, farthest);
 			double x = camera.x + Math.cos(angle) * distance;
 			double z = camera.z + Math.sin(angle) * distance;
 			int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(x), (int) Math.floor(z));
-			if (Math.abs(ground - camera.y) <= HEIGHT) {
-				followDrop(level, x, ground, z, wind, bodies, random);
+			if (Math.abs(ground - camera.y) <= height) {
+				followDrop(level, x, ground, z, distance, wind, bodies, random);
 			}
 		}
 	}
 
 	/** Follows a drop that would land at a position if nothing stood in its way. */
-	private static void followDrop(ClientLevel level, double x, double ground, double z, Wind wind, List<LivingEntity> bodies, RandomSource random) {
+	private static void followDrop(ClientLevel level, double x, double ground, double z, double distance, Wind wind, List<LivingEntity> bodies, RandomSource random) {
 		Biome.Precipitation kind = level.getPrecipitationAt(BlockPos.containing(x, ground, z));
 		boolean snow = kind == Biome.Precipitation.SNOW;
-		if (kind == Biome.Precipitation.NONE || snow && random.nextFloat() >= SNOWFLAKE_CHANCE) {
+		if (kind == Biome.Precipitation.NONE || snow && (distance > DETAILED || random.nextFloat() >= SNOWFLAKE_CHANCE)) {
 			return;
 		}
 
-		double slope = ClientWind.slope(snow, wind.strength(), WindField.gust(level.getGameTime(), x, z));
+		double slope = ClientWind.slope(snow, wind.strength(), ClientWind.gust(x, z));
 		Vec3 fall = new Vec3(wind.x() * slope, -1, wind.z() * slope);
 		Vec3 start = new Vec3(x, ground, z).subtract(fall.scale(HEIGHT));
 		BlockPos startPos = BlockPos.containing(start);
@@ -115,8 +129,14 @@ final class Landings {
 		if (!onBody) {
 			List<TextureAtlasSprite> frames = (onFluid ? WindSprites.RAIN_RIPPLE : splash(level, random)).get();
 			if (!frames.isEmpty()) {
-				Minecraft.getInstance().particleEngine.add(new SplashParticle(level, hit, face, onFluid, frames));
+				SplashParticle splash = new SplashParticle(level, hit, face, onFluid, frames);
+				// A little larger in the distance, where it would be only a few pixels.
+				splash.enlarge((float) Mth.lerp(distance / FAR_RADIUS, 1, 1.8));
+				Minecraft.getInstance().particleEngine.add(splash);
 			}
+		}
+		if (distance > DETAILED) {
+			return;
 		}
 		throwDroplets(level, hit, face, fall, onFluid ? 1 : 1 + random.nextInt(3), random);
 	}

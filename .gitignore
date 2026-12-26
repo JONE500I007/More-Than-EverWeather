@@ -39,3 +39,9 @@ hs_err_*.log
 replay_*.log
 *.hprof
 *.jfr
+
+# notes for Claude, only on this computer
+
+.claude/
+CLAUDE.md
+CLAUDE.local.md

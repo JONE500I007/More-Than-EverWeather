@@ -8,6 +8,7 @@
 			"net.more.weather.client.WindClientTest",
 			"net.more.weather.client.PlantClientTest",
 			"net.more.weather.client.CloudClientTest",
+			"net.more.weather.client.SkyClientTest",
 			"net.more.weather.client.PlantSpeedClientTest"
 		]
 	}

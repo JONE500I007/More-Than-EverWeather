@@ -17,7 +17,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
-import net.more.weather.wind.WindField;
 import net.more.weather.wind.WindField.Wind;
 
 /** Makes the wind visible around the player: lines of wind now and then, dust off dry ground when it blows hard, and splashes where rain lands. */
@@ -99,7 +98,7 @@ public final class WindEffects {
 	}
 
 	private static void addDust(ClientLevel level, BlockPos above, Wind wind, RandomSource random) {
-		double strength = wind.strength() * WindField.gust(level.getGameTime(), above.getX(), above.getZ());
+		double strength = wind.strength() * ClientWind.gust(above.getX(), above.getZ());
 		if (strength < DUST_STRENGTH) {
 			return;
 		}

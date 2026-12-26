@@ -1,0 +1,18 @@
+{
+	"commands.more-than-everweather.weather.drizzle": "ตั้งสภาพอากาศเป็นฝนหรือหิมะปรอย ๆ แล้ว",
+	"commands.more-than-everweather.weather.storm": "ตั้งสภาพอากาศเป็นพายุรุนแรงแล้ว (พายุหิมะในที่ที่หิมะตก)",
+	"commands.more-than-everweather.weather.cloudy": "ตั้งสภาพอากาศเป็นเมฆมากแล้ว",
+	"commands.more-than-everweather.weather.overcast": "ตั้งสภาพอากาศเป็นเมฆครึ้มแล้ว",
+	"commands.more-than-everweather.wind.query": "ลม: %s%% (%s บล็อกต่อวินาที) พัดไปทาง%s",
+	"commands.more-than-everweather.wind.set": "ตั้งลมเป็น %s%% (%s บล็อกต่อวินาที) พัดไปทาง%s",
+	"commands.more-than-everweather.wind.fixed": "ลมนี้ตั้งด้วยคำสั่ง ใช้ /wind auto เพื่อให้กลับไปตามสภาพอากาศ",
+	"commands.more-than-everweather.wind.auto": "ลมกลับไปตามสภาพอากาศแล้ว",
+	"more-than-everweather.direction.east": "ทิศตะวันออก",
+	"more-than-everweather.direction.southeast": "ทิศตะวันออกเฉียงใต้",
+	"more-than-everweather.direction.south": "ทิศใต้",
+	"more-than-everweather.direction.southwest": "ทิศตะวันตกเฉียงใต้",
+	"more-than-everweather.direction.west": "ทิศตะวันตก",
+	"more-than-everweather.direction.northwest": "ทิศตะวันตกเฉียงเหนือ",
+	"more-than-everweather.direction.north": "ทิศเหนือ",
+	"more-than-everweather.direction.northeast": "ทิศตะวันออกเฉียงเหนือ"
+}

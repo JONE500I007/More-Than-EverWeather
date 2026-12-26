@@ -4,13 +4,19 @@
 	"package": "net.more.weather.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [
-		"ExampleMixin"
+		"ExampleMixin",
+		"sky.MinecraftServerMixin",
+		"sky.PlayerListMixin",
+		"sky.ServerLevelMixin",
+		"sky.WeatherCommandMixin"
 	],
 	"client": [
 		"client.BindGroupLayoutsMixin",
 		"client.ChunkSectionsToRenderMixin",
 		"client.ClientLevelMixin",
+		"client.ClientPacketListenerMixin",
 		"client.CloudRendererMixin",
+		"client.EnvironmentAttributeSystemMixin",
 		"client.GlobalSettingsUniformMixin",
 		"client.SectionBufferBuilderMixin",
 		"client.SectionCompilerMixin",

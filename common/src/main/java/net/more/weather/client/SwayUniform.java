@@ -63,7 +63,7 @@ public final class SwayUniform {
 		int cameraZ = Mth.floor(camera.z);
 
 		// Everything that needs the position in the world is worked out here, because floats are too coarse for it far from the spawn.
-		Gusts gusts = WindField.gusts(time);
+		Gusts gusts = ClientWind.gusts(gameTime, partialTick);
 		double u = (cameraX - gusts.travelledX()) / WindField.GUST_SIZE;
 		double v = (cameraZ - gusts.travelledZ()) / WindField.GUST_SIZE;
 		double smallU = u * WindField.SMALL_GUSTS + WindField.SMALL_GUSTS_X;

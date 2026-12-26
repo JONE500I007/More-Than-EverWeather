@@ -1,0 +1,154 @@
+package net.more.weather.client;
+
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import net.minecraft.client.CloudStatus;
+import net.minecraft.client.renderer.state.level.WeatherRenderState;
+import net.minecraft.server.level.ParticleStatus;
+
+import net.more.weather.MoreThanEverWeather;
+import net.more.weather.sky.SkyKind;
+import net.more.weather.sky.SkyState;
+import net.more.weather.wind.WindField.Wind;
+
+/** Tries the commands, and takes pictures of the kinds of weather that they bring. */
+public class SkyClientTest implements FabricClientGameTest {
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		if (!System.getProperty("more-than-everweather.test", "all").matches("all|sky")) {
+			return;
+		}
+		Quiet.mute(context);
+		context.runOnClient(minecraft -> {
+			minecraft.options.particles().set(ParticleStatus.ALL);
+			minecraft.options.cloudStatus().set(CloudStatus.FANCY);
+		});
+		TestWorldSave save;
+		try (TestSingleplayerContext world = context.worldBuilder().create()) {
+			save = world.getWorldSave();
+			TestServerContext server = world.getServer();
+			server.runCommand("gamerule minecraft:send_command_feedback false");
+			server.runCommand("gamerule minecraft:advance_weather true");
+			server.runCommand("time set noon");
+			server.runCommand("gamemode spectator @a");
+			server.runCommand("forceload add -48 -16 48 80");
+			context.waitTicks(20);
+			// Dark ground to see splashes on, with some trees and a hut.
+			for (int x = -48; x < 48; x += 32) {
+				server.runCommand("fill " + x + " -61 -16 " + (x + 31) + " -61 80 minecraft:stone");
+			}
+			server.runCommand("fill -8 -60 14 -4 -57 18 minecraft:spruce_planks hollow");
+			for (int[] at : new int[][] {{6, 12}, {12, 24}, {-14, 28}, {3, 40}}) {
+				server.runCommand("place feature minecraft:oak " + at[0] + " -60 " + at[1]);
+			}
+			world.getConnection().waitForChunksRender();
+			server.runCommand("tp @p 0.5 -56.5 -4 0 8");
+
+			kinds(context, server, "rain");
+			biome(server, "minecraft:snowy_plains");
+			context.waitTicks(20);
+			kinds(context, server, "snow");
+			biome(server, "minecraft:plains");
+
+			wind(context, server);
+
+			// The commands of the game end special weather.
+			server.runCommand("weather storm");
+			context.waitTicks(3);
+			check(kind(server) == SkyKind.STORM, "/weather storm should set a storm");
+			server.runCommand("weather thunder");
+			context.waitTicks(3);
+			check(kind(server) == SkyKind.NORMAL, "/weather thunder should end a storm");
+			server.runCommand("weather drizzle 2s");
+			context.waitTicks(20);
+			check(kind(server) == SkyKind.DRIZZLE, "a drizzle should last as long as it was told to");
+			context.waitTicks(40);
+			check(kind(server) == SkyKind.NORMAL, "a drizzle should end by itself");
+
+			server.runCommand("weather overcast");
+			server.runCommand("wind set 37");
+			server.runCommand("wind direction north");
+			context.waitTicks(10);
+		}
+
+		try (TestSingleplayerContext world = save.open()) {
+			context.waitTicks(40);
+			check(kind(world.getServer()) == SkyKind.OVERCAST, "the weather should be saved");
+			Wind wind = context.computeOnClient(minecraft -> ClientWind.at(minecraft.level, 1));
+			check(Math.abs(wind.strength() - 0.37) < 0.001 && wind.z() < -0.999, "the wind should be saved and sent to players who join, but is " + wind);
+			context.takeScreenshot("sky-saved");
+		}
+	}
+
+	private static void kinds(ClientGameTestContext context, TestServerContext server, String name) {
+		for (String kind : new String[] {"clear", "cloudy", "overcast", "drizzle", "rain", "thunder", "storm"}) {
+			server.runCommand("weather " + kind);
+			context.waitTicks(160);
+			context.takeScreenshot("sky-" + name + "-" + kind);
+			Wind wind = context.computeOnClient(minecraft -> ClientWind.at(minecraft.level, 1));
+			MoreThanEverWeather.LOGGER.info("{} {}: wind {}, {} particles", name, kind, wind, context.computeOnClient(minecraft -> minecraft.particleEngine.countParticles()));
+		}
+		context.runOnClient(minecraft -> {
+			Precipitation precipitation = new Precipitation();
+			long start = System.nanoTime();
+			int strips = 0;
+			for (int i = 0; i < 300; i++) {
+				WeatherRenderState state = new WeatherRenderState();
+				precipitation.extract(minecraft.level, 1, minecraft.gameRenderer.mainCamera().position(), state);
+				strips = state.rainColumns.size() + state.snowColumns.size();
+			}
+			MoreThanEverWeather.LOGGER.info("Storm of {}: {} strips, {} ms for a frame", name, strips, (System.nanoTime() - start) / 300 / 1e6);
+		});
+		// The same storm seen along the wind and across it, from the ground.
+		float along = context.computeOnClient(minecraft -> {
+			Wind wind = ClientWind.at(minecraft.level, 1);
+			return (float) Math.toDegrees(Math.atan2(-wind.x(), wind.z()));
+		});
+		for (int turn : new int[] {0, 90, 180}) {
+			server.runCommand("tp @p 0.5 -58.4 4.5 " + (along + turn) + " 0");
+			context.waitTicks(5);
+			context.takeScreenshot("sky-" + name + "-storm-turn-" + turn);
+		}
+		server.runCommand("tp @p 0.5 -56.5 -4 0 8");
+	}
+
+	private static void wind(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("weather clear");
+		server.runCommand("wind set 60");
+		server.runCommand("wind direction west");
+		context.waitTicks(200);
+		Wind wind = context.computeOnClient(minecraft -> ClientWind.at(minecraft.level, 1));
+		check(Math.abs(wind.strength() - 0.6) < 0.001 && wind.x() < -0.999, "/wind should set the wind, but it is " + wind);
+		server.runCommand("wind speed 15");
+		context.waitTicks(60);
+		check(Math.abs(context.computeOnClient(minecraft -> ClientWind.at(minecraft.level, 1)).strength() - 0.5) < 0.001, "15 blocks a second should be half of the strongest wind");
+		server.runCommand("wind set 0");
+		context.waitTicks(120);
+		check(context.computeOnClient(minecraft -> ClientWind.at(minecraft.level, 1)).strength() == 0, "/wind set 0 should stop the wind");
+		server.runCommand("wind auto");
+		context.waitTicks(200);
+		double strength = context.computeOnClient(minecraft -> ClientWind.at(minecraft.level, 1)).strength();
+		check(strength > 0.05 && strength < 0.55, "/wind auto should bring the calm wind back, but it is " + strength);
+	}
+
+	private static SkyKind kind(TestServerContext server) {
+		return server.computeOnServer(minecraft -> SkyState.of(minecraft).kind());
+	}
+
+	private static void biome(TestServerContext server, String biome) {
+		for (int x = -48; x < 48; x += 32) {
+			for (int z = -48; z < 80; z += 32) {
+				server.runCommand("fillbiome " + x + " -64 " + z + " " + (x + 31) + " -40 " + (z + 31) + " " + biome);
+			}
+		}
+	}
+
+	private static void check(boolean condition, String message) {
+		if (!condition) {
+			throw new AssertionError(message);
+		}
+	}
+}

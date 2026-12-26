@@ -5,6 +5,8 @@ import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import net.more.weather.sky.SkyState;
+
 /** Code shared by every loader. Each loader's entrypoint calls {@link #init()}. */
 public final class MoreThanEverWeather {
 	/** Fabric mod id, and the namespace for assets, data and registry ids on every loader. */
@@ -19,6 +21,7 @@ public final class MoreThanEverWeather {
 	}
 
 	public static void init() {
+		SkyState.init();
 		LOGGER.info("More Than EverWeather initialized");
 	}
 

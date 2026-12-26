@@ -30,6 +30,10 @@ final class SplashParticle extends WindParticle {
 		this.light = LightCoordsUtil.getLightCoords(level, BlockPos.containing(hit.add(face.getStepX() * 0.1, face.getStepY() * 0.1, face.getStepZ() * 0.1)));
 	}
 
+	void enlarge(float factor) {
+		this.quadSize *= factor;
+	}
+
 	Vector3f face() {
 		return this.away;
 	}

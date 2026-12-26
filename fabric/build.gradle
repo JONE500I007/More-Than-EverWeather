@@ -26,7 +26,7 @@ fabricApi {
 
 loom {
 	runs {
-		// -Ptest=plants, -Ptest=clouds or -Ptest=weather for only one of the tests, and -Ptest=speed to compare frame rates.
+		// -Ptest=plants, -Ptest=clouds, -Ptest=sky or -Ptest=weather for only one of the tests, and -Ptest=speed to compare frame rates.
 		clientGameTest {
 			property "${mod_id}.test", providers.gradleProperty('test').getOrElse('all')
 			// -PwithMods=sodium.jar;iris.jar tests together with other mods.

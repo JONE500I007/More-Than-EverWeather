@@ -1,0 +1,18 @@
+{
+	"commands.more-than-everweather.weather.drizzle": "Set the weather to a drizzle",
+	"commands.more-than-everweather.weather.storm": "Set the weather to a heavy storm (a blizzard where it snows)",
+	"commands.more-than-everweather.weather.cloudy": "Set the weather to cloudy",
+	"commands.more-than-everweather.weather.overcast": "Set the weather to overcast",
+	"commands.more-than-everweather.wind.query": "Wind: %s%% (%s blocks a second), blowing towards the %s",
+	"commands.more-than-everweather.wind.set": "Set the wind to %s%% (%s blocks a second), blowing towards the %s",
+	"commands.more-than-everweather.wind.fixed": "It was set by a command. /wind auto lets it follow the weather again",
+	"commands.more-than-everweather.wind.auto": "The wind follows the weather again",
+	"more-than-everweather.direction.east": "east",
+	"more-than-everweather.direction.southeast": "southeast",
+	"more-than-everweather.direction.south": "south",
+	"more-than-everweather.direction.southwest": "southwest",
+	"more-than-everweather.direction.west": "west",
+	"more-than-everweather.direction.northwest": "northwest",
+	"more-than-everweather.direction.north": "north",
+	"more-than-everweather.direction.northeast": "northeast"
+}

@@ -1,0 +1,113 @@
+package net.more.weather.sky;
+
+import java.util.List;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import net.minecraft.commands.CommandPermissionLevels;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.FloatArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.TimeArgument;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.valueproviders.IntProvider;
+
+import net.more.weather.wind.WindField.Wind;
+
+/** Adds more kinds of weather to {@code /weather}, and {@code /wind}. */
+public final class SkyCommands {
+	/** In steps of 45 degrees, in the way that {@link SkyState#direction} counts. */
+	private static final List<String> DIRECTIONS = List.of("east", "southeast", "south", "southwest", "west", "northwest", "north", "northeast");
+
+	private SkyCommands() {
+	}
+
+	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+		// The game has a command of this name already, and gets these as well.
+		LiteralArgumentBuilder<CommandSourceStack> weather = Commands.literal("weather").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS));
+		for (SkyKind kind : SkyKind.values()) {
+			if (kind != SkyKind.NORMAL) {
+				weather.then(Commands.literal(kind.id())
+						.executes(context -> setWeather(context.getSource(), kind, -1))
+						.then(Commands.argument("duration", TimeArgument.time(1))
+								.executes(context -> setWeather(context.getSource(), kind, IntegerArgument.getInteger(context, "duration")))));
+			}
+		}
+		dispatcher.register(weather);
+
+		LiteralArgumentBuilder<CommandSourceStack> direction = Commands.literal("direction").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS));
+		for (int i = 0; i < DIRECTIONS.size(); i++) {
+			float degrees = i * 45;
+			direction.then(Commands.literal(DIRECTIONS.get(i)).executes(context -> setWind(context.getSource(), SkyState.of(context.getSource().getServer()).strength(), degrees)));
+		}
+		dispatcher.register(Commands.literal("wind")
+				.executes(context -> tellWind(context.getSource()))
+				.then(Commands.literal("set").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+						.then(Commands.argument("percent", FloatArgument.floatArg(0, 100))
+								.executes(context -> setStrength(context.getSource(), FloatArgument.getFloat(context, "percent") / 100))))
+				.then(Commands.literal("speed").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+						.then(Commands.argument("blocks_per_second", FloatArgument.floatArg(0, (float) SkyWind.STRONGEST))
+								.executes(context -> setStrength(context.getSource(), FloatArgument.getFloat(context, "blocks_per_second") / (float) SkyWind.STRONGEST))))
+				.then(direction)
+				.then(Commands.literal("auto").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+						.executes(context -> {
+							SkyState.of(context.getSource().getServer()).setWind(context.getSource().getServer(), SkyWind.AUTO, SkyWind.AUTO);
+							context.getSource().sendSuccess(() -> text("commands.more-than-everweather.wind.auto", "The wind follows the weather again"), true);
+							return 1;
+						})));
+	}
+
+	private static int setWeather(CommandSourceStack source, SkyKind kind, int duration) {
+		MinecraftServer server = source.getServer();
+		IntProvider usual = kind.isThundering() ? ServerLevel.THUNDER_DURATION : kind.isRaining() ? ServerLevel.RAIN_DURATION : ServerLevel.RAIN_DELAY;
+		int ticks = duration == -1 ? usual.sample(source.getLevel().getRandom()) : duration;
+		// This sets the weather back to normal first, so the kind has to come after it.
+		server.setWeatherParameters(kind.isRaining() ? 0 : ticks, kind.isRaining() ? ticks : 0, kind.isRaining(), kind.isThundering());
+		SkyState.of(server).setKind(server, kind);
+		source.sendSuccess(() -> text("commands.more-than-everweather.weather." + kind.id(), "Set the weather to " + kind.id()), true);
+		return ticks;
+	}
+
+	private static int setStrength(CommandSourceStack source, float strength) {
+		return setWind(source, strength, SkyState.of(source.getServer()).direction());
+	}
+
+	private static int setWind(CommandSourceStack source, float strength, float direction) {
+		MinecraftServer server = source.getServer();
+		SkyState state = SkyState.of(server);
+		state.setWind(server, strength, direction);
+		Wind wind = wind(source);
+		source.sendSuccess(() -> describe(wind, "commands.more-than-everweather.wind.set", "Set the wind to %s%% (%s blocks a second), blowing towards the %s"), true);
+		return (int) Math.round(wind.strength() * 100);
+	}
+
+	private static int tellWind(CommandSourceStack source) {
+		Wind wind = wind(source);
+		SkyState state = SkyState.of(source.getServer());
+		source.sendSuccess(() -> describe(wind, "commands.more-than-everweather.wind.query", "Wind: %s%% (%s blocks a second), blowing towards the %s"), false);
+		if (state.strength() >= 0 || state.direction() >= 0) {
+			source.sendSuccess(() -> text("commands.more-than-everweather.wind.fixed", "It was set by a command. /wind auto lets it follow the weather again"), false);
+		}
+		return (int) Math.round(wind.strength() * 100);
+	}
+
+	private static Wind wind(CommandSourceStack source) {
+		ServerLevel level = source.getServer().overworld();
+		return SkyWind.at(level.getGameTime(), level.getRainLevel(1), level.getThunderLevel(1), SkyState.of(source.getServer()).influence());
+	}
+
+	private static Component describe(Wind wind, String key, String fallback) {
+		String direction = DIRECTIONS.get(Math.floorMod(Math.round(Math.toDegrees(Math.atan2(wind.z(), wind.x())) / 45), DIRECTIONS.size()));
+		return text(key, fallback, Math.round(wind.strength() * 100), String.format(java.util.Locale.ROOT, "%.1f", wind.strength() * SkyWind.STRONGEST),
+				text("more-than-everweather.direction." + direction, direction));
+	}
+
+	/** Players without the mod see the English text. */
+	private static MutableComponent text(String key, String fallback, Object... arguments) {
+		return Component.translatableWithFallback(key, fallback, arguments);
+	}
+}
