@@ -10,6 +10,7 @@
 		"client.BindGroupLayoutsMixin",
 		"client.ChunkSectionsToRenderMixin",
 		"client.ClientLevelMixin",
+		"client.CloudRendererMixin",
 		"client.GlobalSettingsUniformMixin",
 		"client.SectionBufferBuilderMixin",
 		"client.SectionCompilerMixin",

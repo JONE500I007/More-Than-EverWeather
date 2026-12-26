@@ -6,13 +6,14 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CloudStatus;
 import net.minecraft.client.InactivityFpsLimit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ParticleStatus;
 
 import net.more.weather.MoreThanEverWeather;
 
-/** Compares the time of a frame with and without moving plants, in a field that is full of them. Only runs with -Ptest=speed. */
+/** Compares frame rates with and without moving plants, in a field that is full of them, and then those of the clouds. Only runs with -Ptest=speed. */
 public class PlantSpeedClientTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -59,8 +60,30 @@ public class PlantSpeedClientTest implements FabricClientGameTest {
 							frames[0] / 4, (System.nanoTime() - start) / 80 / 1_000_000);
 				}
 			}
+			clouds(context, server);
 		} finally {
+			CloudLayers.enabled = true;
 			SwayShader.enabled = true;
+		}
+	}
+
+	/** Rain covers most of the sky, and all of it is in view. */
+	private static void clouds(ClientGameTestContext context, TestServerContext server) {
+		context.runOnClient(minecraft -> minecraft.options.cloudStatus().set(CloudStatus.FANCY));
+		server.runCommand("weather rain");
+		server.runCommand("tp @p 0.5 130 0.5 0 -30");
+		context.waitTicks(140);
+		for (int round = 0; round < 3; round++) {
+			for (boolean layers : new boolean[] {false, true}) {
+				CloudLayers.enabled = layers;
+				context.waitTicks(40);
+				int frames = 0;
+				for (int i = 0; i < 4; i++) {
+					context.waitTicks(20);
+					frames += context.computeOnClient(Minecraft::getFps);
+				}
+				MoreThanEverWeather.LOGGER.info("Round {}, {}: {} frames a second", round, layers ? "layers of clouds" : "clouds of the game", frames / 4);
+			}
 		}
 	}
 }
